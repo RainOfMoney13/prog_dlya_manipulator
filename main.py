@@ -210,47 +210,32 @@ class Arm165App(QMainWindow):
         self.robot.pause()
         self.write_log("Пауза")
         self.update_leds('pause')
-        # Если работает автосортировка (Модуль Б или Г), мы НЕ выключаем её полностью, 
-        # а просто ставим на паузу, чтобы оператор мог продолжить.
         if self.is_auto_running:
-            self.is_auto_running = False # Останавливаем цикл
+            self.is_auto_running = False
             self.write_log("Программа автосортировки приостановлена")
         if self.full_auto_active:
-            # Не вызываем stop_full_auto, а просто останавливаем таймер и меняем статус
             self.timeout_timer.stop()
             self.label_wait_obj.setText("Статус ИИ: ПАУЗА")
             self.label_wait_obj.setStyleSheet("background-color: yellow; color: black;")
 
     def emergency_stop(self):
         if not self.robot.connected: return
-        
-        # 1. Мгновенная остановка робота
         self.robot.stop()
-        self.check_konveer.setChecked(False) # Конвейер тоже встает
-        
-        # 2. ВЫКЛЮЧАЕМ КАМЕРУ И ДЕТЕКЦИЮ (если работала)
+        self.check_konveer.setChecked(False)
         if self.detection_active:
-            self.toggle_detection() # Это выключит поток камеры и очистит экран
-            
-        # 3. ОСТАНАВЛИВАЕМ ВСЕ ЦИКЛЫ (Модуль Б и Модуль Г)
+            self.toggle_detection()
         self.is_auto_running = False
         if self.full_auto_active:
             self.stop_full_auto("Экстренная остановка (E-Stop)")
-            
-        # 4. БЛОКИРУЕМ ВСЕ КНОПКИ
         self.lock_manual_controls(True) 
         self.lock_auto_controls(True)  
         self.lock_vision_controls(True) 
-        
         self.btn_pause.setEnabled(False)
         self.btn_estop.setEnabled(False)
         self.btn_back_to_start.setEnabled(False)
         self.btn_manual_start.setEnabled(False)
-        
-        # 5. Индикация и логи
         self.write_log("АВАРИЙНАЯ ОСТАНОВКА СИСТЕМЫ")
         self.update_leds('estop')
-        
         self.robot.connected = False
         self.btn_on.setText("Вкл.")
 
@@ -270,7 +255,6 @@ class Arm165App(QMainWindow):
             self.current_move_mode = "MoveL"
             self.write_log("Режим: Move L (линейное X, Y, Z, Rx, Ry, Rz)")
             self.label.setText("Управление: MoveL (X, Y, Z, Rx, Ry, Rz)")
-            # Меняем подписи у слайдеров (если они есть, или просто пишем в лог)
         else:
             self.current_move_mode = "MoveJ"
             self.write_log("Режим: Move J (по суставам J1-J6)")
@@ -280,13 +264,13 @@ class Arm165App(QMainWindow):
     def toggle_gripper(self, state):
         is_closed = (state == Qt.Checked)
         self.robot.toggle_gripper(is_closed)
-        self.label_2.setText("Закрыт (1)" if is_closed else "Открыт (0)")
+        self.label_gripper.setText("Закрыт (1)" if is_closed else "Открыт (0)")
         self.write_log(f"Схват: {'Закрыт' if is_closed else 'Открыт'}")
 
     def toggle_conveyor(self, state):
         is_on = (state == Qt.Checked)
         self.robot.toggle_conveyor(is_on)
-        self.label_3.setText("ВКЛ" if is_on else "ВЫКЛ")
+        self.label_konveer.setText("ВКЛ" if is_on else "ВЫКЛ")
         self.write_log(f"Конвейер: {'ВКЛ' if is_on else 'ВЫКЛ'}")
 
     def linear_speed_changed(self, value):
@@ -310,17 +294,13 @@ class Arm165App(QMainWindow):
         value = slider.value()
         
         if self.current_move_mode == "MoveJ":
-            # РЕЖИМ MOVE J: Управляем углами суставов J1-J6
             self.write_log(f"MoveJ: Сустав J{joint_index + 1} = {value}°")
             # ВСТАВИТЬ API РОБОТА: 
             # self.robot.set_joint_angle(index=joint_index, angle=value)
-            
         elif self.current_move_mode == "MoveL":
-            # РЕЖИМ MOVE L: Те же слайдеры управляют X, Y, Z, Rx, Ry, Rz
             axes = ["X", "Y", "Z", "Rx", "Ry", "Rz"]
             axis_name = axes[joint_index]
             self.write_log(f"MoveL: {axis_name} = {value}")
-            
             # ВСТАВИТЬ API РОБОТА:
             # Здесь нужно собрать все 6 значений и отправить в API
         self.update_leds('work')
@@ -345,28 +325,15 @@ class Arm165App(QMainWindow):
 
     def update_telemetry(self):
         if not self.robot.connected: return
-        
-        # 1. Запрашиваем данные у робота (через наш обновленный robot_api_real.py)
         ticks = self.robot.get_motor_ticks()
         radians = self.robot.get_motor_radians()
         temps = self.robot.get_motor_temps()
-        
-        # 2. Заполняем таблицу
         for i in range(6):
-            # Тики
             self.table_motoes.setItem(0, i, QTableWidgetItem(str(ticks[i])))
-            
-            # Радианы
             self.table_motoes.setItem(1, i, QTableWidgetItem(f"{radians[i]:.2f}"))
-            
-            # Градусы (переводим из радиан)
             degrees = radians[i] * (180.0 / 3.14159)
             self.table_motoes.setItem(2, i, QTableWidgetItem(f"{degrees:.1f}"))
-            
-            # Температура
             self.table_motoes.setItem(3, i, QTableWidgetItem(f"{temps[i]:.1f}"))
-            
-        # 3. Обновляем координаты инструмента (Actual tool pose)
         pose = self.robot.get_actual_pose()
         self.table_actual_pose.setItem(0, 0, QTableWidgetItem(f"{pose[0]:.2f}"))
         self.table_actual_pose.setItem(0, 1, QTableWidgetItem(f"{pose[1]:.2f}"))
@@ -605,16 +572,13 @@ class Arm165App(QMainWindow):
 
         for obj_class in detected_classes:
             self.add_stat_ai(obj_class)
-            
-        # Логика Модуля Г: реакция на найденный объект
         if self.full_auto_active and detected_classes:
             current_time = datetime.now()
-            # Проверяем, прошло ли достаточно времени с последнего распознавания (например, 3 секунды)
             if (current_time - self.last_detect_time).total_seconds() > 3.0:
                 self.last_detect_time = current_time # Обновляем время
                 self.process_full_auto_object(detected_classes[0])
             else:
-                pass # Игнорируем повторное считывание
+                pass 
             
             
     # ================= ДОПОЛНИТЕЛЬНЫЕ КАМЕРЫ =================
@@ -644,15 +608,12 @@ class Arm165App(QMainWindow):
             )
             label.setPixmap(pix)
         except Exception:
-            # Любая ошибка отрисовки не должна ломать сессию.
             pass
         
 
     def start_extra_cameras(self):
         if self.camera2_thread is not None or self.camera3_thread is not None:
             return
-
-        # --- Запуск КАМЕРЫ 2 (индекс 1) ---
         self.camera2_label = self._make_camera_label(self.camera_2)
         self.camera2_thread = SimpleCameraThread(1)
         self.camera2_thread.frame_ready.connect(
@@ -662,8 +623,6 @@ class Arm165App(QMainWindow):
         
         import time
         time.sleep(1.0)
-
-        # --- Запуск КАМЕРЫ 3 (индекс 2) ---
         self.camera3_label = self._make_camera_label(self.camera_3)
         self.camera3_thread = SimpleCameraThread(2)
         self.camera3_thread.frame_ready.connect(
@@ -700,7 +659,6 @@ class Arm165App(QMainWindow):
     # ================= МОДУЛЬ Г: ЛОГИКА =================
 
     def toggle_full_auto(self):
-        # Если автосортировка НЕ активна - включаем
         if not self.full_auto_active and not self.is_auto_running:
             if not self.robot.connected:
                 QMessageBox.warning(self, "Ошибка", "Сначала включите робота!")
@@ -708,8 +666,6 @@ class Arm165App(QMainWindow):
                 
             self.full_auto_active = True
             self.btn_autosort.setText("Остановить автосортировку")
-            
-            # Блокируем ТОЛЬКО ручное управление и Модуль Б, НЕ ТРОГАЕМ btn_autosort
             self.lock_manual_controls(True)
             self.btn_add_A.setEnabled(False)
             self.btn_add_B.setEnabled(False)
@@ -717,66 +673,44 @@ class Arm165App(QMainWindow):
             self.btn_add_reject.setEnabled(False)
             self.btn_start_move.setEnabled(False)
             # self.btn_autosort.setEnabled(False) <--- ЭТУ СТРОКУ НЕЛЬЗЯ ДОБАВЛЯТЬ!
-            
             if not self.detection_active:
                 self.toggle_detection()
-                
             self.label_wait_obj.setText("Статус ИИ: Ожидание объекта...")
             self.label_wait_obj.setStyleSheet("background-color: yellow; color: black;")
             self.write_log("Режим полностью автоматической сортировки включен")
             self.update_leds('wait')
-            
             self.last_detect_time = datetime.now()
             self.timeout_timer.start(1000)
-            
-        # Если автосортировка АКТИВНА - выключаем
         else:
             self.stop_full_auto("Оператор нажал кнопку отмены")
 
     def process_full_auto_object(self, obj_class):
-        """Логика обработки объекта в Модуле Г"""
-        # Если уже обрабатываем объект — игнорируем новые
         if not self.full_auto_active or hasattr(self, 'current_auto_obj'):
             return
-            
         self.current_auto_obj = obj_class
-        self.last_detect_time = datetime.now() # Сбрасываем таймер
-        
-        # Лог (п.30.1, 30.2)
+        self.last_detect_time = datetime.now()
         self.write_log(f"Обнаружен объект {obj_class} (IoU: 0.85)")
         self.write_log(f"Начало перемещения объекта {obj_class}")
-        
         self.label_wait_obj.setText(f"Статус ИИ: Перемещение {obj_class}")
         self.label_wait_obj.setStyleSheet("background-color: lightblue; color: black;")
         self.update_leds('work')
-        
-        # Имитация движения робота
         QTimer.singleShot(2000, lambda: self.finish_full_auto_object(obj_class))
 
     def finish_full_auto_object(self, obj_class):
-        """Завершение перемещения объекта в Модуле Г"""
         if not self.full_auto_active: return
-        
         self.write_log(f"Завершение перемещения объекта {obj_class}")
         self.add_stat_ai(obj_class) # Плюс в статистику
         self.add_stat({"А": 0, "Б": 1, "В": 2, "Брак": 3}[obj_class]) # Плюс в общую (для Модуля Г)
-        
-        # Сбрасываем текущий объект, ждем следующий
         del self.current_auto_obj
         self.last_detect_time = datetime.now()
-        
         if self.full_auto_active:
             self.label_wait_obj.setText("Статус ИИ: Ожидание объекта...")
             self.label_wait_obj.setStyleSheet("background-color: yellow; color: black;")
             self.update_leds('wait')
 
     def check_auto_timeout(self):
-        """Проверка таймаута 20 секунд (п.30)"""
         if not self.full_auto_active: return
-        
-        # Если объект обрабатывается, таймаут не считаем
         if hasattr(self, 'current_auto_obj'): return
-        
         delta = (datetime.now() - self.last_detect_time).total_seconds()
         if delta > 20:
             self.write_log("Объекты не обнаружены более 20 секунд. Возврат на старт.")
@@ -785,23 +719,16 @@ class Arm165App(QMainWindow):
     def stop_full_auto(self, reason):
         if not self.full_auto_active: 
             return 
-        
         self.full_auto_active = False
         self.btn_autosort.setText("Автосортировка (ИИ)")
         self.timeout_timer.stop()
-        
         if hasattr(self, 'current_auto_obj'):
             del self.current_auto_obj
-            
         self.label_wait_obj.setText("Статус ИИ: Выключено")
         self.label_wait_obj.setStyleSheet("background-color: rgb(107, 107, 107); color: white;")
-        
         self.write_log(f"Автосортировка отключена. Причина: {reason}") 
-        
         self.robot.move_to_start()
         self.update_leds('off')
-        
-        # Разблокируем всё, что блокировали
         if self.robot.connected:
             self.btn_add_A.setEnabled(True)
             self.btn_add_B.setEnabled(True)

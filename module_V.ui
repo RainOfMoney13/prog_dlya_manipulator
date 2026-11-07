@@ -199,7 +199,7 @@
       <string>Gripper</string>
      </property>
     </widget>
-    <widget class="QLabel" name="label_2">
+    <widget class="QLabel" name="label_gripper">
      <property name="geometry">
       <rect>
        <x>10</x>
@@ -230,7 +230,7 @@
       <string>Конвеер</string>
      </property>
     </widget>
-    <widget class="QLabel" name="label_3">
+    <widget class="QLabel" name="label_konveer">
      <property name="geometry">
       <rect>
        <x>90</x>
@@ -730,10 +730,10 @@
     <zorder>btn_manual_start</zorder>
     <zorder>combo_move</zorder>
     <zorder>label</zorder>
-    <zorder>label_2</zorder>
+    <zorder>label_gripper</zorder>
     <zorder>check_gripper</zorder>
     <zorder>check_konveer</zorder>
-    <zorder>label_3</zorder>
+    <zorder>label_konveer</zorder>
     <zorder>table_motoes</zorder>
     <zorder>table_actual_pose</zorder>
     <zorder>label_4</zorder>
