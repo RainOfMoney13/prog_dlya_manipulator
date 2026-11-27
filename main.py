@@ -349,7 +349,6 @@ class Arm165App(QMainWindow):
         ]
         raw_values = [s.value() for s in sliders]
         velocities = [v / 2000.0 for v in raw_values]
-        
         if self.current_move_mode == "MoveJ":
             self.write_log(f"MoveJ: Сустав J{joint_index + 1} = {value}°")
             self.robot.setJointVelocity(velocities)
@@ -368,16 +367,19 @@ class Arm165App(QMainWindow):
         self.label_wait.setStyleSheet(gray)
         self.label_pause.setStyleSheet(gray)
         self.label_stopped.setStyleSheet(gray)
-
         if status == 'work':
             self.label_work.setStyleSheet("background-color: #00FF00; border-radius: 5px;")
+            self.lamp.setLamp("0100") # Зеленый
         elif status == 'wait':
             self.label_wait.setStyleSheet("background-color: #0000FF; border-radius: 5px;")
+            self.lamp.setLamp("1000") # Синий
         elif status == 'pause':
             self.label_pause.setStyleSheet("background-color: #FFFF00; border-radius: 5px;")
+            self.lamp.setLamp("0010") # Желтый
         elif status == 'estop':
             self.label_stopped.setStyleSheet("background-color: #FF0000; border-radius: 5px;")
-
+            self.lamp.setLamp("0001") # Красный
+        
     def update_telemetry(self):
         if not self.is_connected: return
         ticks = self.robot.getMotorPositionTick()
