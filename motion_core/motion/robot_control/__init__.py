@@ -5,13 +5,13 @@
 #   All rights reserved. Copyright (c) 2018 VECTIONEER.
 #
 
-from robot_control.motion_program import MotionProgram, \
+from motion_core.motion.robot_control.motion_program import MotionProgram, \
     Waypoint, PoseTransformer
-from robot_control.robot_command import RobotCommand
-from robot_control.system_defs import States, \
+from motion_core.motion.robot_control.robot_command import RobotCommand
+from motion_core.motion.robot_control.system_defs import States, \
     InterpreterEvents, InterpreterStates, StateEvents, ModeCommands, Modes
-from robot_control import motionSL_pb2
-from robot_control import motionSL_v1_pb2
+from motion_core.motion.robot_control import motionSL_pb2
+from motion_core.motion.robot_control import motionSL_v1_pb2
 import os
 from math import radians
 

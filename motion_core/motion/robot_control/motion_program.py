@@ -7,7 +7,7 @@
 
 import itertools
 import robot_control
-from robot_control.system_defs import FrameTypes
+from motion_core.motion.robot_control.system_defs import FrameTypes
 
 
 def sendProgramList(req, motorcortex_types, motion_programs, systems_id):

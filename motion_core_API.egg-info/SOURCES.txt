@@ -1,0 +1,6 @@
+README.md
+motion_core_API.egg-info/PKG-INFO
+motion_core_API.egg-info/SOURCES.txt
+motion_core_API.egg-info/dependency_links.txt
+motion_core_API.egg-info/requires.txt
+motion_core_API.egg-info/top_level.txt

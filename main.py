@@ -1,24 +1,22 @@
 import sys
 import os
-import cv2
 from datetime import datetime
 from PyQt5 import uic
-from PyQt5.QtWidgets import QApplication, QMainWindow, QTableWidgetItem, QMessageBox, QVBoxLayout, QLabel
+from PyQt5.QtWidgets import QApplication, QMainWindow, QTableWidgetItem, QMessageBox
 from PyQt5.QtCore import QTimer, Qt
-from PyQt5.QtGui import QImage, QPixmap
 import openpyxl
 from openpyxl.styles import Font
 
 
 from motion_core.motion.core import RobotControl, Waypoint, LedLamp, SmartCamera
-from motion_core.motion.robot_control import Modes, States, InterpreterStates, ModeCommands
-import time, math
+from motion_core.motion.robot_control import Modes, InterpreterStates
+import math
 
 class Arm165App(QMainWindow):
     def __init__(self):
         super().__init__()
         path_ui = os.path.dirname(os.path.abspath(__file__))
-        uic.loadUi(os.path.join(path_ui, "module_G.ui"), self)
+        uic.loadUi(os.path.join(path_ui, "interface.ui"), self)
         self.setWindowTitle("ARM165 - Все модули (А, Б, В, Г)")
         
         self.robot = RobotControl("192.168.2.100")
@@ -350,12 +348,12 @@ class Arm165App(QMainWindow):
         raw_values = [s.value() for s in sliders]
         velocities = [v / 2000.0 for v in raw_values]
         if self.current_move_mode == "MoveJ":
-            self.write_log(f"MoveJ: Сустав J{joint_index + 1} = {value}°")
+            self.write_log(f"MoveJ: Сустав J{joint_index + 1} = {raw_values}°")
             self.robot.setJointVelocity(velocities)
         elif self.current_move_mode == "MoveL":
             axes = ["X", "Y", "Z", "Rx", "Ry", "Rz"]
             axis_name = axes[joint_index]
-            self.write_log(f"MoveL: {axis_name} = {value}")
+            self.write_log(f"MoveL: {axis_name} = {raw_values}")
             self.robot.setCartesianVelocity(velocities)
         self.update_leds('work')
         QTimer.singleShot(1000, lambda: self.update_leds('wait') if self.is_manual_mode else None)
@@ -680,7 +678,6 @@ class Arm165App(QMainWindow):
             self.btn_start_move.setEnabled(False)
             if not self.detection_active:
                 self.toggle_detection()
-
             self.label_wait_obj.setText("Статус ИИ: Ожидание объекта...")
             self.label_wait_obj.setStyleSheet("background-color: yellow; color: black;")
             self.write_log("Режим автосортировки включен")
@@ -730,28 +727,26 @@ class Arm165App(QMainWindow):
         self.robot.addWait(1.0)
         self.robot.addToolState(1)
         self.robot.addWait(0.5)
-        try:
-            target_pose = self.slot_coordinates[obj_class][slot_index]
-            self.robot.addMoveToPointL([Waypoint(target_pose)])
-            self.robot.addWait(1.0)
-        except IndexError:
-            self.write_log(f"ОШИБКА: Нет координат для слота {slot_index + 1} в ячейке {obj_class}!")
-            self.stop_full_auto("Ошибка координат")
-            return
+        target_pose = self.slot_coordinates[obj_class][slot_index]
+        self.robot.addMoveToPointL([Waypoint(target_pose)])
+        self.robot.addWait(1.0)
         self.robot.addToolState(0)
-        self.robot.addWait(0.5)   
+        self.robot.addWait(0.5)
         self.robot.addMoveToPointJ([Waypoint([0.0, 0.0, 1.57, 0.0, 1.57, 0.0])])
-        self.write_log(f"Запуск программы для {obj_class} (слот {slot_index + 1})...")
-        self.robot.play()
+        self.write_log(f"Запуск программы для {obj_class}...")
         self.check_auto_program_finished(obj_class)
-
 
     def check_auto_program_finished(self, obj_class):
         if not self.full_auto_active: return
         state = self.robot.getActualStateOut()
+        mode = self.robot.getRobotMode()
         if state == InterpreterStates.PROGRAM_IS_DONE.value:
             self.finish_full_auto_object(obj_class)
+        elif mode == Modes.MOVE_TO_START_M.value and state == InterpreterStates.MOTION_NOT_ALLOWED_S.value:
+            self.robot.activateMoveToStart()
+            QTimer.singleShot(500, lambda: self.check_auto_program_finished(obj_class))
         else:
+            self.robot.play() 
             QTimer.singleShot(200, lambda: self.check_auto_program_finished(obj_class))
 
 
