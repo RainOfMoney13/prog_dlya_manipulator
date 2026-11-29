@@ -38,7 +38,6 @@ class Arm165App(QMainWindow):
         self.is_auto_running = False
         
         # --- Состояния для Модуля В ---
-        self.smart_camera = None
         self.detection_active = False
         self.camera_label = None
         self.lock_vision_controls(True)
@@ -281,7 +280,7 @@ class Arm165App(QMainWindow):
         if not self.is_connected: return
         self.update_leds('work')
         self.write_log("Робот движется на стартовую позицию...")
-        self.robot.activateMoveToStart
+        self.robot.activateMoveToStart()
         QTimer.singleShot(2000, self.finish_move_to_start)
 
     def finish_move_to_start(self):
@@ -333,6 +332,9 @@ class Arm165App(QMainWindow):
         if self.is_connected:
             self.update_leds('work')
             self.write_log(f"Позиция линейного звена: {value}")
+            position = value / 100.0
+            self.robot.addLinearTrackMove(position)
+            self.robot.play()
             QTimer.singleShot(1000, lambda: self.update_leds('wait') if self.is_manual_mode else None)
 
     def joint_slider_changed(self, joint_index):
@@ -348,12 +350,12 @@ class Arm165App(QMainWindow):
         raw_values = [s.value() for s in sliders]
         velocities = [v / 2000.0 for v in raw_values]
         if self.current_move_mode == "MoveJ":
-            self.write_log(f"MoveJ: Сустав J{joint_index + 1} = {raw_values}°")
+            self.write_log(f"MoveJ: Сустав J{joint_index + 1} = {raw_values[joint_index]}°")
             self.robot.setJointVelocity(velocities)
         elif self.current_move_mode == "MoveL":
             axes = ["X", "Y", "Z", "Rx", "Ry", "Rz"]
             axis_name = axes[joint_index]
-            self.write_log(f"MoveL: {axis_name} = {raw_values}")
+            self.write_log(f"MoveL: {axis_name} = {raw_values[joint_index]}")
             self.robot.setCartesianVelocity(velocities)
         self.update_leds('work')
         QTimer.singleShot(1000, lambda: self.update_leds('wait') if self.is_manual_mode else None)
@@ -511,7 +513,7 @@ class Arm165App(QMainWindow):
     def process_next_object(self):
         if not self.is_auto_running: return
         if not self.session_list:
-            self.write_log("Работ закончил выполнение программы. Список пуст.")
+            self.write_log("Робот закончил выполнение программы. Список пуст.")
             self.is_auto_running = False
             self.move_to_start()
             return
@@ -555,20 +557,18 @@ class Arm165App(QMainWindow):
         
         self.robot.addWait(1.0)
         self.robot.addToolState(0)
-        self.robot.addMoveToPointJ([Waypoint([0.0, 0.0, 1.57, 0.0, 1.57, 0.0])])  # <--- ИСПРАВЛЕНО
+        self.robot.addMoveToPointJ([Waypoint([0.0, 0.0, 1.57, 0.0, 1.57, 0.0])]) 
         self.write_log(f"Запуск программы для {obj}...")
         self.robot.play()
         self.check_program_finished(obj, cat_key)
         
     def check_program_finished(self, obj, cat_key):
-        if not self.is_auto_running:
-            return
+        if not self.is_auto_running: return
         state = self.robot.getActualStateOut() # состояние интерпретатора программы
         if state == InterpreterStates.PROGRAM_IS_DONE.value:
             self.finish_object_movement(obj, cat_key)
         else:
             QTimer.singleShot(200, lambda: self.check_program_finished(obj, cat_key))
-        
         
 
     def finish_object_movement(self, obj, cat_key):
@@ -746,7 +746,6 @@ class Arm165App(QMainWindow):
             self.robot.activateMoveToStart()
             QTimer.singleShot(500, lambda: self.check_auto_program_finished(obj_class))
         else:
-            self.robot.play() 
             QTimer.singleShot(200, lambda: self.check_auto_program_finished(obj_class))
 
 
