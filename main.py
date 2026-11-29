@@ -1,13 +1,15 @@
 import sys
 import os
+import cv2
 from datetime import datetime
 from PyQt5 import uic
 from PyQt5.QtWidgets import QApplication, QMainWindow, QTableWidgetItem, QMessageBox
 from PyQt5.QtCore import QTimer, Qt
+from PyQt5.QtGui import QImage, QPixmap
 import openpyxl
 from openpyxl.styles import Font
 
-
+from camera_thread import VideoThread
 from motion_core.motion.core import RobotControl, Waypoint, LedLamp, SmartCamera
 from motion_core.motion.robot_control import Modes, InterpreterStates
 import math
@@ -41,6 +43,7 @@ class Arm165App(QMainWindow):
         self.detection_active = False
         self.camera_label = None
         self.lock_vision_controls(True)
+        self.video_thread = None
         
         # --- Состояния для Модуля Г ---
         self.full_auto_active = False
@@ -598,36 +601,51 @@ class Arm165App(QMainWindow):
         # ================= МОДУЛЬ В: ЛОГИКА =================
 
 
+        # ================= МОДУЛЬ В: ЛОГИКА =================
+
     def update_vision_settings(self):
-        if self.smart_camera:
-            states = []
-            if self.check_obj_A.isChecked(): states.append("А")
-            if self.check_obj_B.isChecked(): states.append("Б")
-            if self.check_obj_V.isChecked(): states.append("В")
-            if self.check_defect_mode.isChecked(): states.append("Брак")
-            if states:
-                self.write_log(f"Фильтры классов: {', '.join(states)} (визуально)")
+        """Передает настройки фильтров в поток видео (если он есть)."""
+        if self.video_thread:
+            active_filters = []
+            if self.check_obj_A.isChecked(): active_filters.append("А")
+            if self.check_obj_B.isChecked(): active_filters.append("Б")
+            if self.check_obj_V.isChecked(): active_filters.append("В")
+            if self.check_defect_mode.isChecked(): active_filters.append("Брак")
+            
+            if active_filters:
+                self.write_log(f"Фильтры обновлены: {', '.join(active_filters)}")
             else:
-                self.write_log("Фильтры классов: все выключены")
+                self.write_log("Все фильтры выключены")
 
     def toggle_detection(self):
         if not self.detection_active:
             self.detection_active = True
-            self.btn_start_detection.setText("Остановить детекцию")
+            if not self.camera_label:
+                from PyQt5.QtWidgets import QVBoxLayout, QLabel
+                layout = QVBoxLayout(self.camera_1)
+                layout.setContentsMargins(0, 0, 0, 0)
+                self.camera_label = QLabel()
+                self.camera_label.setAlignment(Qt.AlignCenter)
+                self.camera_label.setScaledContents(True)
+                layout.addWidget(self.camera_label)
+            self.video_thread = VideoThread(source=0) 
+            self.video_thread.change_pixmap_signal.connect(self.update_image)
+            self.video_thread.start()
             if not self.smart_camera:
                 self.smart_camera = SmartCamera("192.168.2.110")
-            self.write_log("Детекция человека включена (SmartCamera API)")
             self.human_timer = QTimer()
             self.human_timer.timeout.connect(self.check_human_smart_camera)
-            self.human_timer.start(500)
-            if self.camera_label:
-                self.camera_label.setText("Видеопоток недоступен в симуляторе")
-                self.camera_label.setStyleSheet("background-color: black; color: white;")
+            self.human_timer.start(500) # каждые 500 мс
+            self.write_log("Видеопоток и детекция человека включены")
         else:
             if self.full_auto_active:
                 self.stop_full_auto("Отключение детекции")
+                
             self.detection_active = False
             self.btn_start_detection.setText("Начать детекцию")
+            if self.video_thread:
+                self.video_thread.stop()
+                self.video_thread = None
             if hasattr(self, 'human_timer') and self.human_timer.isActive():
                 self.human_timer.stop()
             if self.camera_label:
@@ -635,25 +653,43 @@ class Arm165App(QMainWindow):
             self.write_log("Детекция выключена")
             self.label_human.setStyleSheet("background-color: rgb(107, 107, 107);")
 
+    def update_image(self, cv_img):
+        """Отрисовка кадра в QLabel (camera_1)."""
+        if self.camera_label and cv_img is not None:
+            rgb_image = cv2.cvtColor(cv_img, cv2.COLOR_BGR2RGB)
+            h, w, ch = rgb_image.shape
+            bytes_per_line = ch * w
+            convert_to_Qt_format = QImage(rgb_image.data, w, h, bytes_per_line, QImage.Format_RGB888)
+            p = convert_to_Qt_format.scaled(self.camera_1.width(), self.camera_1.height(), Qt.KeepAspectRatio)
+            self.camera_label.setPixmap(QPixmap.fromImage(p))
+
     def check_human_smart_camera(self):
-        """Опрос SmartCamera для детекции человека."""
+        """Опрос SmartCamera для детекции человека (безопасность по ТЗ)."""
         if not self.smart_camera or not self.is_connected:
             return
         try:
-            person_status = self.smart_camera.getPerson()
+            person_status = self.smart_camera.getPerson() # 1 - есть человек, 0 - нет
             if person_status == 1:
                 self.label_human.setStyleSheet("background-color: red; color: white;")
-                self.write_log("ВНИМАНИЕ! SmartCamera обнаружила человека!")
+                if not hasattr(self, '_human_warned') or not self._human_warned:
+                    self.write_log("ВНИМАНИЕ! SmartCamera обнаружила человека в рабочей зоне!")
+                    self._human_warned = True
                 self.update_leds('estop')
                 if self.is_auto_running:
                     self.robot.pause()
                     self.is_auto_running = False
+                    self.write_log("Программа остановлена из-за человека в зоне.")
                 if self.full_auto_active:
                     self.stop_full_auto("Человек в рабочей зоне")
             else:
                 self.label_human.setStyleSheet("background-color: rgb(107, 107, 107);")
+                self._human_warned = False # Сбрасываем флаг, когда человек ушел
+                
         except Exception as e:
             self.write_log(f"Ошибка SmartCamera: {e}")
+            if self.is_auto_running:
+                self.robot.pause()
+                self.is_auto_running = False
             
             
             
