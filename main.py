@@ -770,6 +770,7 @@ class Arm165App(QMainWindow):
         self.robot.addWait(0.5)
         self.robot.addMoveToPointJ([Waypoint([0.0, 0.0, 1.57, 0.0, 1.57, 0.0])])
         self.write_log(f"Запуск программы для {obj_class}...")
+        self.robot.play()
         self.check_auto_program_finished(obj_class)
 
     def check_auto_program_finished(self, obj_class):

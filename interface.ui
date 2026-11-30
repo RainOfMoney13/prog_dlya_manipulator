@@ -20,7 +20,7 @@
       <x>30</x>
       <y>0</y>
       <width>391</width>
-      <height>901</height>
+      <height>641</height>
      </rect>
     </property>
     <property name="title">
@@ -676,52 +676,6 @@
       </item>
      </layout>
     </widget>
-    <widget class="QTextEdit" name="text_logs">
-     <property name="geometry">
-      <rect>
-       <x>10</x>
-       <y>660</y>
-       <width>351</width>
-       <height>171</height>
-      </rect>
-     </property>
-    </widget>
-    <widget class="QLabel" name="label_13">
-     <property name="geometry">
-      <rect>
-       <x>20</x>
-       <y>640</y>
-       <width>54</width>
-       <height>17</height>
-      </rect>
-     </property>
-     <property name="text">
-      <string>Логи</string>
-     </property>
-    </widget>
-    <widget class="QPushButton" name="btn_save_logs">
-     <property name="geometry">
-      <rect>
-       <x>10</x>
-       <y>840</y>
-       <width>111</width>
-       <height>25</height>
-      </rect>
-     </property>
-     <property name="text">
-      <string>Сохранить логи</string>
-     </property>
-    </widget>
-    <widget class="QLineEdit" name="line_save_logs">
-     <property name="geometry">
-      <rect>
-       <x>130</x>
-       <y>840</y>
-       <width>231</width>
-       <height>25</height>
-      </rect>
-     </property>
-    </widget>
     <zorder>layoutWidget</zorder>
     <zorder>btn_on</zorder>
     <zorder>btn_back_to_start</zorder>
@@ -747,16 +701,12 @@
     <zorder>label_wait</zorder>
     <zorder>label_pause</zorder>
     <zorder>label_stopped</zorder>
-    <zorder>text_logs</zorder>
-    <zorder>label_13</zorder>
-    <zorder>btn_save_logs</zorder>
-    <zorder>line_save_logs</zorder>
    </widget>
    <widget class="QTableWidget" name="table_category">
     <property name="geometry">
      <rect>
-      <x>450</x>
-      <y>20</y>
+      <x>470</x>
+      <y>30</y>
       <width>271</width>
       <height>151</height>
      </rect>
@@ -834,8 +784,8 @@
    <widget class="QPushButton" name="btn_plus_1">
     <property name="geometry">
      <rect>
-      <x>730</x>
-      <y>40</y>
+      <x>750</x>
+      <y>50</y>
       <width>21</width>
       <height>25</height>
      </rect>
@@ -847,8 +797,8 @@
    <widget class="QPushButton" name="btn_plus_2">
     <property name="geometry">
      <rect>
-      <x>730</x>
-      <y>70</y>
+      <x>750</x>
+      <y>80</y>
       <width>21</width>
       <height>25</height>
      </rect>
@@ -860,8 +810,8 @@
    <widget class="QPushButton" name="btn_plus_3">
     <property name="geometry">
      <rect>
-      <x>730</x>
-      <y>100</y>
+      <x>750</x>
+      <y>110</y>
       <width>21</width>
       <height>25</height>
      </rect>
@@ -873,8 +823,8 @@
    <widget class="QPushButton" name="btn_plus_4">
     <property name="geometry">
      <rect>
-      <x>730</x>
-      <y>130</y>
+      <x>750</x>
+      <y>140</y>
       <width>21</width>
       <height>25</height>
      </rect>
@@ -887,7 +837,7 @@
     <property name="geometry">
      <rect>
       <x>450</x>
-      <y>490</y>
+      <y>600</y>
       <width>131</width>
       <height>25</height>
      </rect>
@@ -900,8 +850,8 @@
     <property name="geometry">
      <rect>
       <x>590</x>
-      <y>490</y>
-      <width>171</width>
+      <y>600</y>
+      <width>251</width>
       <height>25</height>
      </rect>
     </property>
@@ -909,8 +859,8 @@
    <widget class="QPushButton" name="btn_add_A">
     <property name="geometry">
      <rect>
-      <x>440</x>
-      <y>180</y>
+      <x>460</x>
+      <y>200</y>
       <width>71</width>
       <height>25</height>
      </rect>
@@ -923,17 +873,17 @@
     <property name="geometry">
      <rect>
       <x>450</x>
-      <y>270</y>
-      <width>311</width>
-      <height>111</height>
+      <y>320</y>
+      <width>391</width>
+      <height>171</height>
      </rect>
     </property>
    </widget>
    <widget class="QPushButton" name="btn_add_B">
     <property name="geometry">
      <rect>
-      <x>520</x>
-      <y>180</y>
+      <x>540</x>
+      <y>200</y>
       <width>71</width>
       <height>25</height>
      </rect>
@@ -945,8 +895,8 @@
    <widget class="QPushButton" name="btn_add_V">
     <property name="geometry">
      <rect>
-      <x>600</x>
-      <y>180</y>
+      <x>620</x>
+      <y>200</y>
       <width>71</width>
       <height>25</height>
      </rect>
@@ -958,8 +908,8 @@
    <widget class="QPushButton" name="btn_add_reject">
     <property name="geometry">
      <rect>
-      <x>680</x>
-      <y>180</y>
+      <x>700</x>
+      <y>200</y>
       <width>91</width>
       <height>25</height>
      </rect>
@@ -971,9 +921,9 @@
    <widget class="QPushButton" name="btn_delete_last_obj">
     <property name="geometry">
      <rect>
-      <x>580</x>
-      <y>390</y>
-      <width>181</width>
+      <x>640</x>
+      <y>500</y>
+      <width>201</width>
       <height>25</height>
      </rect>
     </property>
@@ -985,8 +935,8 @@
     <property name="geometry">
      <rect>
       <x>450</x>
-      <y>390</y>
-      <width>121</width>
+      <y>500</y>
+      <width>181</width>
       <height>25</height>
      </rect>
     </property>
@@ -998,8 +948,8 @@
     <property name="geometry">
      <rect>
       <x>580</x>
-      <y>460</y>
-      <width>181</width>
+      <y>570</y>
+      <width>261</width>
       <height>25</height>
      </rect>
     </property>
@@ -1008,7 +958,7 @@
     <property name="geometry">
      <rect>
       <x>450</x>
-      <y>460</y>
+      <y>570</y>
       <width>121</width>
       <height>25</height>
      </rect>
@@ -1021,9 +971,9 @@
     <property name="geometry">
      <rect>
       <x>450</x>
-      <y>420</y>
-      <width>311</width>
-      <height>25</height>
+      <y>530</y>
+      <width>391</width>
+      <height>31</height>
      </rect>
     </property>
     <property name="font">
@@ -1038,8 +988,8 @@
    <widget class="QLabel" name="label_obj_A">
     <property name="geometry">
      <rect>
-      <x>440</x>
-      <y>240</y>
+      <x>460</x>
+      <y>260</y>
       <width>71</width>
       <height>17</height>
      </rect>
@@ -1057,8 +1007,8 @@
    <widget class="QLabel" name="label_obj_B">
     <property name="geometry">
      <rect>
-      <x>520</x>
-      <y>240</y>
+      <x>540</x>
+      <y>260</y>
       <width>71</width>
       <height>17</height>
      </rect>
@@ -1076,8 +1026,8 @@
    <widget class="QLabel" name="label_obj_V">
     <property name="geometry">
      <rect>
-      <x>600</x>
-      <y>240</y>
+      <x>620</x>
+      <y>260</y>
       <width>71</width>
       <height>17</height>
      </rect>
@@ -1095,8 +1045,8 @@
    <widget class="QLabel" name="label_reject">
     <property name="geometry">
      <rect>
-      <x>680</x>
-      <y>240</y>
+      <x>700</x>
+      <y>260</y>
       <width>91</width>
       <height>17</height>
      </rect>
@@ -1114,8 +1064,8 @@
    <widget class="QPushButton" name="btn_new_cell_A">
     <property name="geometry">
      <rect>
-      <x>440</x>
-      <y>210</y>
+      <x>460</x>
+      <y>230</y>
       <width>71</width>
       <height>25</height>
      </rect>
@@ -1127,8 +1077,8 @@
    <widget class="QPushButton" name="btn_new_cell_reject">
     <property name="geometry">
      <rect>
-      <x>680</x>
-      <y>210</y>
+      <x>700</x>
+      <y>230</y>
       <width>91</width>
       <height>25</height>
      </rect>
@@ -1140,8 +1090,8 @@
    <widget class="QPushButton" name="btn_new_cell_V">
     <property name="geometry">
      <rect>
-      <x>600</x>
-      <y>210</y>
+      <x>620</x>
+      <y>230</y>
       <width>71</width>
       <height>25</height>
      </rect>
@@ -1153,8 +1103,8 @@
    <widget class="QPushButton" name="btn_new_cell_B">
     <property name="geometry">
      <rect>
-      <x>520</x>
-      <y>210</y>
+      <x>540</x>
+      <y>230</y>
       <width>71</width>
       <height>25</height>
      </rect>
@@ -1166,8 +1116,8 @@
    <widget class="QFrame" name="camera_1">
     <property name="geometry">
      <rect>
-      <x>870</x>
-      <y>40</y>
+      <x>910</x>
+      <y>50</y>
       <width>351</width>
       <height>201</height>
      </rect>
@@ -1182,10 +1132,10 @@
    <widget class="QPushButton" name="btn_start_detection">
     <property name="geometry">
      <rect>
-      <x>460</x>
-      <y>550</y>
+      <x>930</x>
+      <y>280</y>
       <width>301</width>
-      <height>25</height>
+      <height>31</height>
      </rect>
     </property>
     <property name="text">
@@ -1195,8 +1145,8 @@
    <widget class="QCheckBox" name="check_defect_mode">
     <property name="geometry">
      <rect>
-      <x>460</x>
-      <y>580</y>
+      <x>930</x>
+      <y>320</y>
       <width>121</width>
       <height>23</height>
      </rect>
@@ -1208,8 +1158,8 @@
    <widget class="QCheckBox" name="check_obj_A">
     <property name="geometry">
      <rect>
-      <x>760</x>
-      <y>40</y>
+      <x>780</x>
+      <y>50</y>
       <width>82</width>
       <height>23</height>
      </rect>
@@ -1221,8 +1171,8 @@
    <widget class="QCheckBox" name="check_obj_B">
     <property name="geometry">
      <rect>
-      <x>760</x>
-      <y>70</y>
+      <x>780</x>
+      <y>80</y>
       <width>82</width>
       <height>23</height>
      </rect>
@@ -1234,8 +1184,8 @@
    <widget class="QCheckBox" name="check_obj_V">
     <property name="geometry">
      <rect>
-      <x>760</x>
-      <y>100</y>
+      <x>780</x>
+      <y>110</y>
       <width>82</width>
       <height>23</height>
      </rect>
@@ -1247,8 +1197,8 @@
    <widget class="QCheckBox" name="check_human_detect">
     <property name="geometry">
      <rect>
-      <x>590</x>
-      <y>580</y>
+      <x>1060</x>
+      <y>320</y>
       <width>211</width>
       <height>23</height>
      </rect>
@@ -1265,8 +1215,8 @@
    <widget class="QLabel" name="label_human">
     <property name="geometry">
      <rect>
-      <x>460</x>
-      <y>610</y>
+      <x>930</x>
+      <y>350</y>
       <width>301</width>
       <height>31</height>
      </rect>
@@ -1289,10 +1239,10 @@
    <widget class="QPushButton" name="btn_autosort">
     <property name="geometry">
      <rect>
-      <x>460</x>
-      <y>660</y>
+      <x>930</x>
+      <y>464</y>
       <width>301</width>
-      <height>25</height>
+      <height>31</height>
      </rect>
     </property>
     <property name="text">
@@ -1302,10 +1252,10 @@
    <widget class="QLabel" name="label_wait_obj">
     <property name="geometry">
      <rect>
-      <x>460</x>
-      <y>690</y>
+      <x>930</x>
+      <y>500</y>
       <width>301</width>
-      <height>21</height>
+      <height>31</height>
      </rect>
     </property>
     <property name="styleSheet">
@@ -1318,43 +1268,11 @@
      <set>Qt::AlignCenter</set>
     </property>
    </widget>
-   <widget class="QFrame" name="camera_2">
+   <widget class="QLabel" name="label_camera_1">
     <property name="geometry">
      <rect>
-      <x>870</x>
-      <y>280</y>
-      <width>351</width>
-      <height>201</height>
-     </rect>
-    </property>
-    <property name="frameShape">
-     <enum>QFrame::StyledPanel</enum>
-    </property>
-    <property name="frameShadow">
-     <enum>QFrame::Raised</enum>
-    </property>
-   </widget>
-   <widget class="QFrame" name="camera_3">
-    <property name="geometry">
-     <rect>
-      <x>870</x>
-      <y>530</y>
-      <width>351</width>
-      <height>201</height>
-     </rect>
-    </property>
-    <property name="frameShape">
-     <enum>QFrame::StyledPanel</enum>
-    </property>
-    <property name="frameShadow">
-     <enum>QFrame::Raised</enum>
-    </property>
-   </widget>
-   <widget class="QLabel" name="label_9">
-    <property name="geometry">
-     <rect>
-      <x>870</x>
-      <y>10</y>
+      <x>910</x>
+      <y>20</y>
       <width>54</width>
       <height>17</height>
      </rect>
@@ -1363,30 +1281,63 @@
      <string>Камера 1</string>
     </property>
    </widget>
-   <widget class="QLabel" name="label_10">
+   <widget class="QLineEdit" name="line_save_logs">
     <property name="geometry">
      <rect>
-      <x>870</x>
-      <y>250</y>
-      <width>54</width>
-      <height>17</height>
+      <x>160</x>
+      <y>860</y>
+      <width>1051</width>
+      <height>25</height>
      </rect>
-    </property>
-    <property name="text">
-     <string>Камера 2</string>
     </property>
    </widget>
-   <widget class="QLabel" name="label_11">
+   <widget class="QTextEdit" name="text_logs">
     <property name="geometry">
      <rect>
-      <x>870</x>
-      <y>500</y>
+      <x>40</x>
+      <y>660</y>
+      <width>1171</width>
+      <height>191</height>
+     </rect>
+    </property>
+   </widget>
+   <widget class="QPushButton" name="btn_save_logs">
+    <property name="geometry">
+     <rect>
+      <x>40</x>
+      <y>860</y>
+      <width>111</width>
+      <height>25</height>
+     </rect>
+    </property>
+    <property name="text">
+     <string>Сохранить логи</string>
+    </property>
+   </widget>
+   <widget class="QLabel" name="label_log">
+    <property name="geometry">
+     <rect>
+      <x>620</x>
+      <y>640</y>
       <width>54</width>
       <height>17</height>
      </rect>
     </property>
     <property name="text">
-     <string>Камера 3</string>
+     <string>Логи</string>
+    </property>
+   </widget>
+   <widget class="QLabel" name="label_session">
+    <property name="geometry">
+     <rect>
+      <x>460</x>
+      <y>300</y>
+      <width>54</width>
+      <height>17</height>
+     </rect>
+    </property>
+    <property name="text">
+     <string>Сессия</string>
     </property>
    </widget>
   </widget>
