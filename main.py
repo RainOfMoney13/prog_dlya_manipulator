@@ -3,7 +3,7 @@ import os
 import cv2
 from datetime import datetime
 from PyQt5 import uic
-from PyQt5.QtWidgets import QApplication, QMainWindow, QTableWidgetItem, QMessageBox
+from PyQt5.QtWidgets import QApplication, QMainWindow, QTableWidgetItem, QMessageBox, QVBoxLayout, QLabel
 from PyQt5.QtCore import QTimer, Qt
 from PyQt5.QtGui import QImage, QPixmap
 import openpyxl
@@ -471,8 +471,7 @@ class Arm165App(QMainWindow):
                 ws.append([cat, int(count), time_str, int(ai_count)])
             
             wb.save(path)
-            self.write_log(f"Статистика сохранена: {path}")
-            QMessageBox.information(self, "Успех", f"Данные сохранены в файл:\n{path}")
+            self.write_log(f"Статистика сохранена: {path}"
         except Exception as e:
             QMessageBox.critical(self, "Ошибка", f"Не удалось сохранить: {e}")
 
@@ -594,12 +593,8 @@ class Arm165App(QMainWindow):
                 for i, obj in enumerate(self.session_list):
                     f.write(f"{i+1}. {obj}\n")
             self.write_log(f"Сессия сохранена: {path}")
-            QMessageBox.information(self, "Успех", f"Сессия сохранена в файл:\n{path}")
         except Exception as e:
             QMessageBox.critical(self, "Ошибка", f"Не удалось сохранить: {e}")
-
-        # ================= МОДУЛЬ В: ЛОГИКА =================
-
 
         # ================= МОДУЛЬ В: ЛОГИКА =================
 
@@ -621,7 +616,6 @@ class Arm165App(QMainWindow):
         if not self.detection_active:
             self.detection_active = True
             if not self.camera_label:
-                from PyQt5.QtWidgets import QVBoxLayout, QLabel
                 layout = QVBoxLayout(self.camera_1)
                 layout.setContentsMargins(0, 0, 0, 0)
                 self.camera_label = QLabel()
