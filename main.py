@@ -471,7 +471,7 @@ class Arm165App(QMainWindow):
                 ws.append([cat, int(count), time_str, int(ai_count)])
             
             wb.save(path)
-            self.write_log(f"Статистика сохранена: {path}"
+            self.write_log(f"Статистика сохранена: {path}")
         except Exception as e:
             QMessageBox.critical(self, "Ошибка", f"Не удалось сохранить: {e}")
 
@@ -837,6 +837,12 @@ class Arm165App(QMainWindow):
             self.btn_start_move.setEnabled(True)
             if self.is_manual_mode:
                 self.lock_manual_controls(False)
+                
+    
+    def closeEvent(self, event):
+        if self.is_connected:
+            self.robot.disengage()
+        event.accept()
 
 
 
