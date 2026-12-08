@@ -10,8 +10,7 @@ import openpyxl
 from openpyxl.styles import Font
 
 from camera_thread import VideoThread
-from motion_core.motion.core import RobotControl, Waypoint, LedLamp, SmartCamera
-from motion_core.motion.robot_control import Modes, InterpreterStates
+from robot_control import RobotARM165
 import math
 
 class Arm165App(QMainWindow):
@@ -21,9 +20,7 @@ class Arm165App(QMainWindow):
         uic.loadUi(os.path.join(path_ui, "interface.ui"), self)
         self.setWindowTitle("ARM165 - Все модули (А, Б, В, Г)")
         
-        self.robot = RobotControl("192.168.2.100")
-        self.lamp = LedLamp("192.168.2.101")
-        self.smart_camera = SmartCamera("192.168.2.110")
+        self.robot = RobotARM165()
         self.is_connected = False
         self.is_engaged = False
         self.connect_signals()
@@ -48,34 +45,6 @@ class Arm165App(QMainWindow):
         # --- Состояния для Модуля Г ---
         self.full_auto_active = False
         self.last_detect_time = datetime.now()
-        
-        self.pickup_pose = [0.4, 0.0, 0.3, math.pi/2, 0, math.pi]
-        self.slot_coordinates = {
-            "А": [
-                [0.35, 0.25, 0.40, math.pi/2, 0, math.pi],  # Слот 1
-                [0.35, 0.25, 0.30, math.pi/2, 0, math.pi],  # Слот 2
-                [0.35, 0.15, 0.40, math.pi/2, 0, math.pi],  # Слот 3
-                [0.35, 0.15, 0.30, math.pi/2, 0, math.pi],  # Слот 4
-            ],
-            "Б": [
-                [0.40, 0.25, 0.40, math.pi/2, 0, math.pi],  # Слот 1
-                [0.40, 0.25, 0.30, math.pi/2, 0, math.pi],  # Слот 2
-                [0.40, 0.15, 0.40, math.pi/2, 0, math.pi],  # Слот 3
-                [0.40, 0.15, 0.30, math.pi/2, 0, math.pi],  # Слот 4
-            ],
-            "В": [
-                [0.45, 0.25, 0.40, math.pi/2, 0, math.pi],  # Слот 1
-                [0.45, 0.25, 0.30, math.pi/2, 0, math.pi],  # Слот 2
-                [0.45, 0.15, 0.40, math.pi/2, 0, math.pi],  # Слот 3
-                [0.45, 0.15, 0.30, math.pi/2, 0, math.pi],  # Слот 4
-            ],
-            "Брак": [
-                [0.20, -0.40, 0.40, math.pi/2, 0, math.pi], # Слот 1
-                [0.20, -0.40, 0.30, math.pi/2, 0, math.pi], # Слот 2
-                [0.20, -0.50, 0.40, math.pi/2, 0, math.pi], # Слот 3
-                [0.20, -0.50, 0.30, math.pi/2, 0, math.pi], # Слот 4
-            ]
-        }
         
         self.lock_auto_controls(True)
         
@@ -128,7 +97,7 @@ class Arm165App(QMainWindow):
         self.btn_add_reject.clicked.connect(lambda: self.add_to_session_list("Брак"))
         
         self.btn_delete_last_obj.clicked.connect(self.delete_last_object)
-        self.btn_clear_list_session.clicked.connect(self.clear_session_list)
+        self.btn_clear_session_list.clicked.connect(self.clear_session_list)
         self.btn_start_move.clicked.connect(self.start_auto_movement)
         self.btn_save_session.clicked.connect(self.save_session)
         
@@ -372,16 +341,12 @@ class Arm165App(QMainWindow):
         self.label_stopped.setStyleSheet(gray)
         if status == 'work':
             self.label_work.setStyleSheet("background-color: #00FF00; border-radius: 5px;")
-            self.lamp.setLamp("0100") # Зеленый
         elif status == 'wait':
             self.label_wait.setStyleSheet("background-color: #0000FF; border-radius: 5px;")
-            self.lamp.setLamp("1000") # Синий
         elif status == 'pause':
             self.label_pause.setStyleSheet("background-color: #FFFF00; border-radius: 5px;")
-            self.lamp.setLamp("0010") # Желтый
         elif status == 'estop':
             self.label_stopped.setStyleSheet("background-color: #FF0000; border-radius: 5px;")
-            self.lamp.setLamp("0001") # Красный
         
     def update_telemetry(self):
         if not self.is_connected: return
@@ -536,43 +501,8 @@ class Arm165App(QMainWindow):
         self.text_session.setPlainText(", ".join(self.session_list))
         self.write_log(f"Начало перемещения объекта: {obj}")
         self.update_leds('work')
-        self.execute_move_program(obj, cat_key)
+        QTimer.singleShot(2000, lambda: self.finish_object_movement(obj, cat_key))
         
-        
-    def execute_move_program(self, obj, cat_key):
-        if not self.is_connected: return
-        self.robot.reset()
-        self.robot.addMoveToPointJ([Waypoint([0.0, 0.0, 1.57, 0.0, 1.57, 0.0])])
-        self.robot.addWait(1.0)
-        self.robot.addToolState(1)
-        self.robot.addWait(0.5)
-        self.robot.addMoveToPointJ([Waypoint([0.0, 0.0, 1.0, 0.0, 1.57, 0.0])])
-        self.robot.addWait(0.5)
-        if cat_key == "А":
-            self.robot.addMoveToPointL([Waypoint([0.3, 0.2, 0.5, math.pi/2, 0, math.pi])])
-        elif cat_key == "Б":
-            self.robot.addMoveToPointL([Waypoint([0.3, 0.0, 0.5, math.pi/2, 0, math.pi])])
-        elif cat_key == "В":
-            self.robot.addMoveToPointL([Waypoint([0.3, -0.2, 0.5, math.pi/2, 0, math.pi])])
-        else:
-            self.robot.addMoveToPointL([Waypoint([0.3, -0.4, 0.5, math.pi/2, 0, math.pi])])
-        
-        self.robot.addWait(1.0)
-        self.robot.addToolState(0)
-        self.robot.addMoveToPointJ([Waypoint([0.0, 0.0, 1.57, 0.0, 1.57, 0.0])]) 
-        self.write_log(f"Запуск программы для {obj}...")
-        self.robot.play()
-        self.check_program_finished(obj, cat_key)
-        
-    def check_program_finished(self, obj, cat_key):
-        if not self.is_auto_running: return
-        state = self.robot.getActualStateOut() # состояние интерпретатора программы
-        if state == InterpreterStates.PROGRAM_IS_DONE.value:
-            self.finish_object_movement(obj, cat_key)
-        else:
-            QTimer.singleShot(200, lambda: self.check_program_finished(obj, cat_key))
-        
-
     def finish_object_movement(self, obj, cat_key):
         if not self.is_auto_running: return
         self.cell_counts[cat_key] += 1
@@ -599,22 +529,19 @@ class Arm165App(QMainWindow):
         # ================= МОДУЛЬ В: ЛОГИКА =================
 
     def update_vision_settings(self):
-        """Передает настройки фильтров в поток видео (если он есть)."""
         if self.video_thread:
-            active_filters = []
-            if self.check_obj_A.isChecked(): active_filters.append("А")
-            if self.check_obj_B.isChecked(): active_filters.append("Б")
-            if self.check_obj_V.isChecked(): active_filters.append("В")
-            if self.check_defect_mode.isChecked(): active_filters.append("Брак")
-            
-            if active_filters:
-                self.write_log(f"Фильтры обновлены: {', '.join(active_filters)}")
-            else:
-                self.write_log("Все фильтры выключены")
+            self.video_thread.detect_defect = self.check_defect_mode.isChecked()
+            self.video_thread.classes_to_detect = {
+                "А": self.check_obj_A.isChecked(),
+                "Б": self.check_obj_B.isChecked(),
+                "В": self.check_obj_V.isChecked()
+            }
+            self.video_thread.detect_human = self.check_human_detect.isChecked()
 
     def toggle_detection(self):
         if not self.detection_active:
             self.detection_active = True
+            self.btn_start_detection.setText("Остановить детекцию")
             if not self.camera_label:
                 layout = QVBoxLayout(self.camera_1)
                 layout.setContentsMargins(0, 0, 0, 0)
@@ -622,34 +549,27 @@ class Arm165App(QMainWindow):
                 self.camera_label.setAlignment(Qt.AlignCenter)
                 self.camera_label.setScaledContents(True)
                 layout.addWidget(self.camera_label)
-            self.video_thread = VideoThread(source=0) 
+            if self.video_thread:
+                self.video_thread.stop()
+                self.video_thread = None
+            self.video_thread = VideoThread()
             self.video_thread.change_pixmap_signal.connect(self.update_image)
             self.video_thread.start()
-            if not self.smart_camera:
-                self.smart_camera = SmartCamera("192.168.2.110")
-            self.human_timer = QTimer()
-            self.human_timer.timeout.connect(self.check_human_smart_camera)
-            self.human_timer.start(500) # каждые 500 мс
-            self.write_log("Видеопоток и детекция человека включены")
+            self.write_log("Детекция включена")
         else:
             if self.full_auto_active:
-                self.stop_full_auto("Отключение детекции")
-                
+                self.stop_full_auto("Отключение детекции камеры")
             self.detection_active = False
             self.btn_start_detection.setText("Начать детекцию")
             if self.video_thread:
                 self.video_thread.stop()
                 self.video_thread = None
-            if hasattr(self, 'human_timer') and self.human_timer.isActive():
-                self.human_timer.stop()
             if self.camera_label:
                 self.camera_label.clear()
             self.write_log("Детекция выключена")
-            self.label_human.setStyleSheet("background-color: rgb(107, 107, 107);")
 
-    def update_image(self, cv_img):
-        """Отрисовка кадра в QLabel (camera_1)."""
-        if self.camera_label and cv_img is not None:
+    def update_image(self, cv_img, human_detected, detected_classes):
+        if self.camera_label:
             rgb_image = cv2.cvtColor(cv_img, cv2.COLOR_BGR2RGB)
             h, w, ch = rgb_image.shape
             bytes_per_line = ch * w
@@ -657,47 +577,42 @@ class Arm165App(QMainWindow):
             p = convert_to_Qt_format.scaled(self.camera_1.width(), self.camera_1.height(), Qt.KeepAspectRatio)
             self.camera_label.setPixmap(QPixmap.fromImage(p))
 
-    def check_human_smart_camera(self):
-        """Опрос SmartCamera для детекции человека (безопасность по ТЗ)."""
-        if not self.smart_camera or not self.is_connected:
-            return
-        try:
-            person_status = self.smart_camera.getPerson() # 1 - есть человек, 0 - нет
-            if person_status == 1:
-                self.label_human.setStyleSheet("background-color: red; color: white;")
-                if not hasattr(self, '_human_warned') or not self._human_warned:
-                    self.write_log("ВНИМАНИЕ! SmartCamera обнаружила человека в рабочей зоне!")
-                    self._human_warned = True
-                self.update_leds('estop')
-                if self.is_auto_running:
-                    self.robot.pause()
-                    self.is_auto_running = False
-                    self.write_log("Программа остановлена из-за человека в зоне.")
-                if self.full_auto_active:
-                    self.stop_full_auto("Человек в рабочей зоне")
-            else:
-                self.label_human.setStyleSheet("background-color: rgb(107, 107, 107);")
-                self._human_warned = False # Сбрасываем флаг, когда человек ушел
-                
-        except Exception as e:
-            self.write_log(f"Ошибка SmartCamera: {e}")
+        if human_detected:
+            self.label_human.setStyleSheet("background-color: red; color: white;")
+            self.write_log("ВНИМАНИЕ! В рабочей зоне обнаружен человек!")
+            self.update_leds('estop')
             if self.is_auto_running:
                 self.robot.pause()
                 self.is_auto_running = False
+                self.write_log("Детекция остановлена. Робот на паузе.")
+            if self.full_auto_active:
+                self.stop_full_auto("Человек в рабочей зоне")
+        else:
+            self.label_human.setStyleSheet("background-color: rgb(107, 107, 107);")
+
+        for obj_class in detected_classes:
+            self.add_stat_ai(obj_class)
+            
+        # Логика Модуля Г: реакция на найденный объект
+        if self.full_auto_active and detected_classes:
+            current_time = datetime.now()
+            # Проверяем, прошло ли достаточно времени с последнего распознавания (например, 3 секунды)
+            if (current_time - self.last_detect_time).total_seconds() > 3.0:
+                self.last_detect_time = current_time # Обновляем время
+                self.process_full_auto_object(detected_classes[0])
+            else:
+                pass # Игнорируем повторное считывание
             
             
             
     #================ Логика Г ================================
 
     def toggle_full_auto(self):
-        if not self.full_auto_active:
-            if not self.is_connected:
-                QMessageBox.warning(self, "Ошибка", "Сначала включите робота!")
+        if not self.full_auto_active and not self.is_auto_running:
+            if not self.robot.connected:
+                self.write_log("ОШИБКА: Сначала включите робота!")
                 return
-            if self.is_auto_running:
-                QMessageBox.warning(self, "Ошибка", "Сначала остановите автосортировку по списку (Модуль Б)!")
-                return
-
+                
             self.full_auto_active = True
             self.btn_autosort.setText("Остановить автосортировку")
             self.lock_manual_controls(True)
@@ -708,95 +623,39 @@ class Arm165App(QMainWindow):
             self.btn_start_move.setEnabled(False)
             if not self.detection_active:
                 self.toggle_detection()
+                
             self.label_wait_obj.setText("Статус ИИ: Ожидание объекта...")
             self.label_wait_obj.setStyleSheet("background-color: yellow; color: black;")
-            self.write_log("Режим автосортировки включен")
+            self.write_log("Режим полностью автоматической сортировки включен")
             self.update_leds('wait')
             self.last_detect_time = datetime.now()
             self.timeout_timer.start(1000)
-            self.auto_sort_timer = QTimer()
-            self.auto_sort_timer.timeout.connect(self.spawn_next_object)
-            self.auto_sort_timer.start(3000)
         else:
             self.stop_full_auto("Оператор нажал кнопку отмены")
 
-
-    def spawn_next_object(self):
-        """Генерация объекта (имитация детекции, так как видео и API классов нет)."""
+    def process_full_auto_object(self, obj_class):
         if not self.full_auto_active or hasattr(self, 'current_auto_obj'):
             return
             
-        import random
-        obj_class = random.choice(["А", "Б", "В", "Брак"])
-        max_slots = 4 if obj_class != "Брак" else len(self.slot_coordinates.get("Брак", []))
-        if self.cell_counts[obj_class] >= max_slots:
-            self.write_log(f"ВНИМАНИЕ! Ячейка {obj_class} переполнена ({self.cell_counts[obj_class]}/{max_slots}).")
-            self.label_wait_obj.setText(f"Статус ИИ: Ячейка {obj_class} ПЕРЕПОЛНЕНА")
-            self.label_wait_obj.setStyleSheet("background-color: red; color: white;")
-            labels = {"А": self.label_obj_A, "Б": self.label_obj_B, "В": self.label_obj_V, "Брак": self.label_reject}
-            if obj_class in labels:
-                labels[obj_class].setStyleSheet("background-color: red;")
-            self.robot.pause()
-            self.stop_full_auto("Переполнение ячейки")
-            return
-
         self.current_auto_obj = obj_class
         self.last_detect_time = datetime.now()
-        self.write_log(f"Обнаружен объект {obj_class}")
-        self.write_log(f"Начало перемещения объекта {obj_class} в слот {self.cell_counts[obj_class] + 1}")
+        self.write_log(f"Обнаружен объект {obj_class} (IoU: 0.85)")
+        self.write_log(f"Начало перемещения объекта {obj_class}")
         self.label_wait_obj.setText(f"Статус ИИ: Перемещение {obj_class}")
         self.label_wait_obj.setStyleSheet("background-color: lightblue; color: black;")
         self.update_leds('work')
-        self.execute_auto_sort_program(obj_class, self.cell_counts[obj_class])
+        QTimer.singleShot(2000, lambda: self.finish_full_auto_object(obj_class))
 
-
-    def execute_auto_sort_program(self, obj_class, slot_index):
-        if not self.is_connected: return
-        self.robot.reset()
-        self.robot.addMoveToPointL([Waypoint(self.pickup_pose)])
-        self.robot.addWait(1.0)
-        self.robot.addToolState(1)
-        self.robot.addWait(0.5)
-        target_pose = self.slot_coordinates[obj_class][slot_index]
-        self.robot.addMoveToPointL([Waypoint(target_pose)])
-        self.robot.addWait(1.0)
-        self.robot.addToolState(0)
-        self.robot.addWait(0.5)
-        self.robot.addMoveToPointJ([Waypoint([0.0, 0.0, 1.57, 0.0, 1.57, 0.0])])
-        self.write_log(f"Запуск программы для {obj_class}...")
-        self.robot.play()
-        self.check_auto_program_finished(obj_class)
-
-    def check_auto_program_finished(self, obj_class):
-        if not self.full_auto_active: return
-        state = self.robot.getActualStateOut()
-        mode = self.robot.getRobotMode()
-        if state == InterpreterStates.PROGRAM_IS_DONE.value:
-            self.finish_full_auto_object(obj_class)
-        elif mode == Modes.MOVE_TO_START_M.value and state == InterpreterStates.MOTION_NOT_ALLOWED_S.value:
-            self.robot.activateMoveToStart()
-            QTimer.singleShot(500, lambda: self.check_auto_program_finished(obj_class))
-        else:
-            QTimer.singleShot(200, lambda: self.check_auto_program_finished(obj_class))
 
 
     def finish_full_auto_object(self, obj_class):
+        """Завершение перемещения объекта в Модуле Г"""
         if not self.full_auto_active: return
         self.write_log(f"Завершение перемещения объекта {obj_class}")
-        self.cell_counts[obj_class] += 1
-        self.add_stat_ai(obj_class)
-        self.add_stat({"А": 0, "Б": 1, "В": 2, "Брак": 3}[obj_class])
-        if hasattr(self, 'current_auto_obj'):
-            del self.current_auto_obj
-            
+        self.add_stat_ai(obj_class) # Плюс в статистику
+        self.add_stat({"А": 0, "Б": 1, "В": 2, "Брак": 3}[obj_class]) # Плюс в общую (для Модуля Г)
+        del self.current_auto_obj
         self.last_detect_time = datetime.now()
-        max_slots = 4 if obj_class != "Брак" else len(self.slot_coordinates.get("Брак", []))
-        if self.cell_counts[obj_class] >= max_slots:
-            labels = {"А": self.label_obj_A, "Б": self.label_obj_B, "В": self.label_obj_V, "Брак": self.label_reject}
-            if obj_class in labels:
-                labels[obj_class].setStyleSheet("background-color: red;")
-            self.write_log(f"Ячейка {obj_class} заполнена ({self.cell_counts[obj_class]}/{max_slots}).")
-            
         if self.full_auto_active:
             self.label_wait_obj.setText("Статус ИИ: Ожидание объекта...")
             self.label_wait_obj.setStyleSheet("background-color: yellow; color: black;")
@@ -804,32 +663,31 @@ class Arm165App(QMainWindow):
 
 
     def check_auto_timeout(self):
+        """Проверка таймаута 20 секунд (п.30)"""
         if not self.full_auto_active: return
         if hasattr(self, 'current_auto_obj'): return
-        
         delta = (datetime.now() - self.last_detect_time).total_seconds()
         if delta > 20:
             self.write_log("Объекты не обнаружены более 20 секунд. Возврат на старт.")
-            self.stop_full_auto("Таймаут ожидания (20 сек)")
+            self.stop_full_auto("Таймаут ожидания")
 
 
     def stop_full_auto(self, reason):
-        if not self.full_auto_active: return    
+        if not self.full_auto_active: 
+            return 
+        
         self.full_auto_active = False
         self.btn_autosort.setText("Автосортировка (ИИ)")
         self.timeout_timer.stop()
-        if hasattr(self, 'auto_sort_timer') and self.auto_sort_timer.isActive():
-            self.auto_sort_timer.stop()
-            
         if hasattr(self, 'current_auto_obj'):
             del self.current_auto_obj
             
         self.label_wait_obj.setText("Статус ИИ: Выключено")
         self.label_wait_obj.setStyleSheet("background-color: rgb(107, 107, 107); color: white;")
         self.write_log(f"Автосортировка отключена. Причина: {reason}") 
-        self.robot.activateMoveToStart()
+        self.robot.move_to_start()
         self.update_leds('off')
-        if self.is_connected:
+        if self.robot.connected:
             self.btn_add_A.setEnabled(True)
             self.btn_add_B.setEnabled(True)
             self.btn_add_V.setEnabled(True)

@@ -1,4 +1,0 @@
-recursive-include motion *.json
-recursive-include motion *.pem
-
-include requirements.txt

@@ -248,7 +248,7 @@
       <string>Вкл./Выкл.</string>
      </property>
     </widget>
-    <widget class="QTableWidget" name="table_motoes">
+    <widget class="QTableWidget" name="table_motors">
      <property name="geometry">
       <rect>
        <x>10</x>
@@ -654,14 +654,14 @@
        </widget>
       </item>
       <item>
-       <widget class="QSlider" name="slider_skorost_4">
+       <widget class="QSlider" name="slider_skorost_5">
         <property name="orientation">
          <enum>Qt::Vertical</enum>
         </property>
        </widget>
       </item>
       <item>
-       <widget class="QSlider" name="slider_skorost_5">
+       <widget class="QSlider" name="slider_skorost_4">
         <property name="orientation">
          <enum>Qt::Vertical</enum>
         </property>
@@ -688,7 +688,7 @@
     <zorder>check_gripper</zorder>
     <zorder>check_konveer</zorder>
     <zorder>label_konveer</zorder>
-    <zorder>table_motoes</zorder>
+    <zorder>table_motors</zorder>
     <zorder>table_actual_pose</zorder>
     <zorder>label_4</zorder>
     <zorder>label_5</zorder>
@@ -931,7 +931,7 @@
      <string>Удалить последний объект</string>
     </property>
    </widget>
-   <widget class="QPushButton" name="btn_clear_list_session">
+   <widget class="QPushButton" name="btn_clear_session_list">
     <property name="geometry">
      <rect>
       <x>450</x>

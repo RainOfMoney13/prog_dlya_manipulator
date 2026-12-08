@@ -1,4 +1,0 @@
-motorcortex-python>=0.23.3
-motorcortex-robot-control-python>=3.1.4
-pypng==0.0.20
-protobuf==3.20.3
