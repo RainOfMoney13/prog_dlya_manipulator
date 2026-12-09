@@ -542,6 +542,7 @@ class Arm165App(QMainWindow):
         if not self.detection_active:
             self.detection_active = True
             self.btn_start_detection.setText("Остановить детекцию")
+            
             if not self.camera_label:
                 layout = QVBoxLayout(self.camera_1)
                 layout.setContentsMargins(0, 0, 0, 0)
@@ -549,10 +550,23 @@ class Arm165App(QMainWindow):
                 self.camera_label.setAlignment(Qt.AlignCenter)
                 self.camera_label.setScaledContents(True)
                 layout.addWidget(self.camera_label)
+                
             if self.video_thread:
                 self.video_thread.stop()
                 self.video_thread = None
+                
             self.video_thread = VideoThread()
+            
+            # ВОТ ЭТА СТРОКА КРИТИЧЕСКИ ВАЖНА:
+            # Передаем текущее состояние чекбоксов в поток ДО его запуска
+            self.video_thread.detect_defect = self.check_defect_mode.isChecked()
+            self.video_thread.classes_to_detect = {
+                "А": self.check_obj_A.isChecked(),
+                "Б": self.check_obj_B.isChecked(),
+                "В": self.check_obj_V.isChecked()
+            }
+            self.video_thread.detect_human = self.check_human_detect.isChecked()
+            
             self.video_thread.change_pixmap_signal.connect(self.update_image)
             self.video_thread.start()
             self.write_log("Детекция включена")

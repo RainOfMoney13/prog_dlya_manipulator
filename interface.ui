@@ -1118,8 +1118,8 @@
      <rect>
       <x>910</x>
       <y>50</y>
-      <width>351</width>
-      <height>201</height>
+      <width>431</width>
+      <height>291</height>
      </rect>
     </property>
     <property name="frameShape">
@@ -1133,7 +1133,7 @@
     <property name="geometry">
      <rect>
       <x>930</x>
-      <y>280</y>
+      <y>380</y>
       <width>301</width>
       <height>31</height>
      </rect>
@@ -1146,7 +1146,7 @@
     <property name="geometry">
      <rect>
       <x>930</x>
-      <y>320</y>
+      <y>420</y>
       <width>121</width>
       <height>23</height>
      </rect>
@@ -1198,7 +1198,7 @@
     <property name="geometry">
      <rect>
       <x>1060</x>
-      <y>320</y>
+      <y>420</y>
       <width>211</width>
       <height>23</height>
      </rect>
@@ -1216,7 +1216,7 @@
     <property name="geometry">
      <rect>
       <x>930</x>
-      <y>350</y>
+      <y>450</y>
       <width>301</width>
       <height>31</height>
      </rect>
@@ -1240,7 +1240,7 @@
     <property name="geometry">
      <rect>
       <x>930</x>
-      <y>464</y>
+      <y>564</y>
       <width>301</width>
       <height>31</height>
      </rect>
@@ -1253,7 +1253,7 @@
     <property name="geometry">
      <rect>
       <x>930</x>
-      <y>500</y>
+      <y>600</y>
       <width>301</width>
       <height>31</height>
      </rect>

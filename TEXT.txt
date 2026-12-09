@@ -1,0 +1,136 @@
+pip install pyyaml
+
+pip install pyyaml -i https://pypi.tuna.tsinghua.edu.cn/simple
+
+----
+
+ Убрать cv2.imshow и cv2.waitKey из VideoThread
+Это окно OpenCV полностью ломает цикл событий Qt. Видео и так выводится в QLabel через update_image.
+Убрать destroyAllWindows
+
+2. В VideoThread (файл camera_thread.py) заменить msleep(30)
+self.msleep(30) — это безопасно, но лучше использовать QThread.msleep. Однако проблема не в нём. Убедитесь, что в run() нет никаких вызовов виджетов.
+
+----
+
+
+import cv2
+import numpy as np
+from PyQt5.QtCore import QThread, pyqtSignal
+from ultralytics import YOLO
+
+
+class VideoThread(QThread):
+    change_pixmap_signal = pyqtSignal(np.ndarray, bool, list)
+
+    def __init__(self):
+        super().__init__()
+        self._run_flag = True
+        self.detect_enabled = False
+        self.detect_defect = False
+        self.classes_to_detect = {"А": False, "Б": False, "В": False}
+        self.detect_human = False
+
+        self.model = None
+        self.human_model = None
+        try:
+            self.model = YOLO("runs/detect/defect_model/weights/best.pt")
+            self.human_model = YOLO("yolov8n.pt")
+            print("Модели YOLO успешно загружены!")
+        except Exception as e:
+            print(f"Ошибка загрузки YOLO: {e}")
+
+    def run(self):
+        cap = cv2.VideoCapture("video.mp4")
+        if not cap.isOpened():
+            print("[VideoThread] Не удалось открыть video.mp4")
+            return
+
+        w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+        h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+        fps = cap.get(cv2.CAP_PROP_FPS)
+        if fps <= 0 or fps > 120:
+            fps = 25.0
+
+        fourcc = cv2.VideoWriter_fourcc(*'XVID')
+        out = cv2.VideoWriter('output.avi', fourcc, fps, (w, h))
+        if not out.isOpened():
+            print("[VideoThread] VideoWriter не открылся")
+            cap.release()
+            return
+
+        try:
+            while self._run_flag:
+                ret, frame = cap.read()
+                if not ret or frame is None:
+                    print("[VideoThread] Конец видео")
+                    break
+
+                # страховка от несовпадения размера/каналов
+                if frame.shape[1] != w or frame.shape[0] != h:
+                    frame = cv2.resize(frame, (w, h))
+                if frame.ndim == 2:
+                    frame = cv2.cvtColor(frame, cv2.COLOR_GRAY2BGR)
+                elif frame.shape[2] == 4:
+                    frame = cv2.cvtColor(frame, cv2.COLOR_BGRA2BGR)
+
+                out.write(frame)
+
+                human_detected = False
+                detected_classes = []
+
+                if self.detect_enabled:
+                    if self.detect_human and self.human_model:
+                        human_results = self.human_model(frame, classes=[0], verbose=False)
+                        if len(human_results[0].boxes) > 0:
+                            human_detected = True
+                            for box in human_results[0].boxes:
+                                x1, y1, x2, y2 = map(int, box.xyxy[0])
+                                cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 0, 255), 2)
+                                cv2.putText(frame, "HUMAN", (x1, y1 - 10),
+                                            cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 255), 2)
+
+                    if not human_detected and self.model:
+                        results = self.model(frame, conf=0.5, verbose=False)
+                        name_map = {"object_A": "А", "object_B": "Б",
+                                    "object_V": "В", "defect": "Брак"}
+                        for r in results:
+                            for box in r.boxes:
+                                cls_id = int(box.cls[0])
+                                conf = float(box.conf[0])
+                                class_name = self.model.names[cls_id]
+                                ru_name = name_map.get(class_name, class_name)
+
+                                if ru_name in ["А", "Б", "В"] and not self.classes_to_detect.get(ru_name, False):
+                                    continue
+                                if ru_name == "Брак" and not self.detect_defect:
+                                    continue
+
+                                x1, y1, x2, y2 = map(int, box.xyxy[0])
+                                cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 255, 0), 2)
+                                label = f"{ru_name} ({conf:.2f})"
+                                cv2.putText(frame, label, (x1, y1 - 10),
+                                            cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 2)
+                                detected_classes.append(ru_name)
+
+                # .copy() — чтобы main не читал перезаписанный буфер
+                self.change_pixmap_signal.emit(frame.copy(), human_detected, detected_classes)
+                self.msleep(30)
+
+        finally:
+            cap.release()
+            out.release()
+            print("[VideoThread] Ресурсы освобождены")
+
+    def stop(self):
+        self._run_flag = False
+        self.wait(3000)
+
+
+        ----
+
+
+pip uninstall opencv-python opencv-python-headless -y
+pip install opencv-python==4.8.0.76
+
+4.8.0.76 — стабильная версия, с которой VideoWriter/VideoCapture работают предсказуемо. Если у вас раньше работала другая — ставьте её.
