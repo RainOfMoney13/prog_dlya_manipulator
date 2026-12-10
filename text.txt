@@ -153,3 +153,323 @@ pip install -U ultralytics
 💎 Итог
 
 Если после обновления ultralytics и удаления кастомных аугментаций best.pt все равно выходит битым, проблема почти на 100% в качестве данных для обучения. YOLO пытается выучить «мусор» из auto_labelling и в процессе «сходит с ума» (веса становятся NaN). Вам придется либо перейти на ручную разметку, либо смириться с тем, что автоматический разметчик на основе контуров не подходит для этой задачи.
+
+
+
+
+
+
+
+
+
+
+Проверка файла камеры (VideoThread)
+
+Код рабочий и запустится, но есть несколько мест, которые приведут к неприятным багам в реальной эксплуатации. Разберу по критичности.
+
+---
+
+🔴 Проблема №1: Классы модели и словарь classes_to_detect не совпадают
+
+```python
+self.classes_to_detect = {"А": False, "Б": False, "В": False}
+```
+
+Здесь кириллические А, Б, В (U+0410, U+0411, U+0412).
+
+А в auto_labeling.py классы называются:
+
+```python
+self.class_names = ["object_A", "object_B", "object_V", "defect"]
+```
+
+И в name_map:
+
+```python
+name_map = {"object_A": "А", "object_B": "Б", "object_V": "В", "defect": "Брак"}
+```
+
+Тут тоже кириллица — то есть ru_name будет кириллической "А", и self.classes_to_detect.get("А", False) сработает. ✅
+
+Но: визуально А (кириллица) и A (латиница) выглядят одинаково. Если вы где-то в GUI-файле (там, где чекбоксы) случайно использовали латиницу — .get() вернёт False по умолчанию, и фильтр молча отключит детекцию класса. Это очень трудноуловимый баг.
+
+Рекомендация — сделайте имена классов латиницей везде, а кириллицу используйте только для отображения:
+
+```python
+# Внутренние ключи — латиница (совпадают с именами в модели)
+self.classes_to_detect = {"object_A": False, "object_B": False, "object_V": False}
+
+# Для отображения
+name_map = {
+    "object_A": "A", "object_B": "B", "object_V": "V",
+    "defect": "Defect",
+}
+```
+
+И тогда проверка:
+
+```python
+if class_name in self.classes_to_detect and not self.classes_to_detect[class_name]:
+    continue
+if class_name == "defect" and not self.detect_defect:
+    continue
+```
+
+Так вы не зависите от кириллицы и не рискуете опечаткой.
+
+---
+
+🔴 Проблема №2: conf=0.5 — слишком высокий порог для только что обученной yolov8n на 50 эпохах
+
+```python
+results = self.model(frame, conf=0.5, verbose=False)
+```
+
+yolov8n (nano) на 50 эпохах с авторазметкой по Canny даст много пропусков при conf=0.5. Объекты будут «пропадать» между кадрами, а на плохих фото — вообще не детектиться.
+
+Рекомендация: для отладки поставьте conf=0.25 (дефолт YOLO), а когда убедитесь, что модель работает — можно поднять до 0.4–0.5.
+
+```python
+results = self.model(frame, conf=0.25, verbose=False)
+```
+
+---
+
+🟡 Проблема №3: Детекция человека блокирует детекцию деталей
+
+```python
+if not human_detected and self.model:
+    results = self.model(frame, ...)
+```
+
+Логика «если человек в кадре — детали не ищем» — это осознанное бизнес-требование? Если да, ок. Но имейте в виду: при малейшем ложном срабатывании human-модели (а yolov8n на people в цеху ошибается часто — отражения, спецодежда, силуэты) детекция деталей полностью отключится на этом кадре.
+
+Рекомендация — сделайте это опциональным флагом:
+
+```python
+self.block_on_human = True   # или False, если хотите видеть и людей, и детали
+...
+if (not human_detected or not self.block_on_human) and self.model:
+    ...
+```
+
+---
+
+🟡 Проблема №4: classes_to_detect и detect_defect — не синхронизированы по смыслу
+
+```python
+self.detect_defect = False
+self.classes_to_detect = {"А": False, "Б": False, "В": False}
+```
+
+Отдельный флаг для «Брак» — ок, но логика фильтра размазана по двум местам:
+
+```python
+if ru_name in ["А", "Б", "В"] and not self.classes_to_detect.get(ru_name, False):
+    continue
+if ru_name == "Брак" and not self.detect_defect:
+    continue
+```
+
+Если завтра добавите 5-й класс — придётся править три места (init, name_map, этот фильтр). Легко забыть.
+
+Рекомендация — единый словарь:
+
+```python
+# True = показывать, False = скрыть
+self.enabled_classes = {
+    "object_A": False,
+    "object_B": False,
+    "object_V": False,
+    "defect": False,
+}
+...
+if not self.enabled_classes.get(class_name, True):
+    continue
+```
+
+А из GUI-файла дёргайте thread.enabled_classes["object_A"] = True при клике на чекбокс.
+
+---
+
+🟡 Проблема №5: msleep(30) не даёт ровно 30 FPS
+
+```python
+self.msleep(30) # ~30 FPS
+```
+
+Это задержка, а не «частота». Реальный FPS = 1 / (время чтения кадра + время инференса + 0.030). На CPU инференс двух моделей (yolov8n + human) может занимать 100–200 мс — реальный FPS будет 3–5, а не 30.
+
+Плюс комментарий вводит в заблуждение — лучше:
+
+```python
+self.msleep(10)  # небольшая пауза, чтобы не грузить CPU на 100%
+```
+
+Или вообще убрать — cap.read() сам блокирует поток до готовности кадра.
+
+---
+
+🟢 Мелочь №6: QImage импортирован, но не используется
+
+```python
+from PyQt5.QtGui import QImage
+```
+
+Удалите — линтер поругается.
+
+---
+
+🟢 Мелочь №7: нет обработки self._run_flag при остановке посреди инференса
+
+```python
+def stop(self):
+    self._run_flag = False
+    self.wait()
+```
+
+wait() без таймаута может зависнуть, если инференс долгий. Мелочь, но для отзывчивого GUI:
+
+```python
+def stop(self):
+    self._run_flag = False
+    if not self.wait(3000):  # 3 сек
+        print("⚠️ Поток не завершился, принудительное завершение")
+        self.terminate()
+```
+
+---
+
+Итоговый вердикт
+
+# Проблема Критичность
+1 Кириллица vs латиница в именах классов 🔴 баг, который сложно поймать
+2 conf=0.5 слишком высокий для nano-модели 🔴 детекция будет «пропадать»
+3 Блокировка деталей при любом «человеке» 🟡 по требованию
+4 Флаги классов размазаны по двум местам 🟡 поддерживаемость
+5 msleep(30) ≠ 30 FPS 🟢 комментарий врёт
+6 Неиспользуемый QImage 🟢 косметика
+7 wait() без таймаута 🟢 косметика
+
+---
+
+Минимальный патч (самое важное)
+
+```python
+import cv2
+import numpy as np
+from PyQt5.QtCore import QThread, pyqtSignal
+from ultralytics import YOLO
+
+
+class VideoThread(QThread):
+    change_pixmap_signal = pyqtSignal(np.ndarray, bool, list)
+
+    # имена классов — как в модели (латиница)
+    NAME_MAP = {
+        "object_A": "A",
+        "object_B": "B",
+        "object_V": "V",
+        "defect": "Брак",
+    }
+
+    def __init__(self):
+        super().__init__()
+        self._run_flag = True
+        self.detect_enabled = False
+        self.detect_human = False
+        self.block_on_human = True
+
+        # Единый словарь: ключ — имя класса из модели, значение — включён ли
+        self.enabled_classes = {
+            "object_A": False,
+            "object_B": False,
+            "object_V": False,
+            "defect": False,
+        }
+
+        try:
+            self.model = YOLO("runs/detect/defect_model/weights/best.pt")
+            self.human_model = YOLO("yolov8n.pt")
+            print("Модели YOLO успешно загружены!")
+        except Exception as e:
+            print(f"Ошибка загрузки YOLO: {e}")
+            self.model = None
+            self.human_model = None
+
+    def run(self):
+        cap = cv2.VideoCapture(0)
+        if not cap.isOpened():
+            print("Камера не найдена!")
+            return
+
+        while self._run_flag:
+            ret, frame = cap.read()
+            if not ret:
+                continue
+
+            human_detected = False
+            detected_classes = []
+
+            if self.detect_enabled:
+                # 1. Человек
+                if self.detect_human and self.human_model:
+                    human_results = self.human_model(
+                        frame, classes=[0], conf=0.25, verbose=False
+                    )
+                    if len(human_results[0].boxes) > 0:
+                        human_detected = True
+                        for box in human_results[0].boxes:
+                            x1, y1, x2, y2 = map(int, box.xyxy[0])
+                            cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 0, 255), 2)
+                            cv2.putText(frame, "HUMAN", (x1, y1 - 10),
+                                        cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 255), 2)
+
+                # 2. Детали (если человек не блокирует и модель есть)
+                if self.model and (not human_detected or not self.block_on_human):
+                    results = self.model(frame, conf=0.25, verbose=False)
+
+                    for r in results:
+                        for box in r.boxes:
+                            cls_id = int(box.cls[0])
+                            conf = float(box.conf[0])
+                            class_name = self.model.names[cls_id]
+
+                            # Проверяем, включён ли класс
+                            if not self.enabled_classes.get(class_name, False):
+                                continue
+
+                            ru_name = self.NAME_MAP.get(class_name, class_name)
+                            x1, y1, x2, y2 = map(int, box.xyxy[0])
+                            cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 255, 0), 2)
+                            label = f"{ru_name} ({conf:.2f})"
+                            cv2.putText(frame, label, (x1, y1 - 10),
+                                        cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 2)
+
+                            detected_classes.append(ru_name)
+
+            self.change_pixmap_signal.emit(frame, human_detected, detected_classes)
+            self.msleep(10)
+
+        cap.release()
+
+    def stop(self):
+        self._run_flag = False
+        if not self.wait(3000):
+            print("⚠️ Поток не завершился за 3 сек — принудительное завершение")
+            self.terminate()
+```
+
+Что изменилось по сути:
+
+1. ✅ Ключи enabled_classes — латиница, совпадают с model.names.
+2. ✅ conf=0.25 вместо 0.5 (детекция станет стабильнее).
+3. ✅ Один флаг block_on_human вместо жёсткой логики.
+4. ✅ Один словарь enabled_classes вместо двух флагов.
+5. ✅ wait(3000) с таймаутом.
+6. ✅ Убран неиспользуемый QImage.
+7. ✅ msleep(10) вместо 30 с честным комментарием.
+
+---
+
+Важно: если в вашем GUI-файле (которого я не видел) чекбоксы до сих пор пишут в thread.classes_to_detect["А"] — после патча это перестанет работать. Нужно синхронно поправить GUI на thread.enabled_classes["object_A"]. Если пришлёте GUI-файл — проверю связку.
