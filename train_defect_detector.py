@@ -1,4 +1,3 @@
-import os
 from pathlib import Path
 
 import torch
@@ -11,14 +10,12 @@ def train_model():
     print("ЗАПУСК ОБУЧЕНИЯ МОДЕЛИ YOLO")
     print("=" * 60)
 
-    # 1. Проверяем конфиг датасета
     dataset_yaml = Path("labeled_dataset/dataset.yaml")
     if not dataset_yaml.exists():
         print(f"ОШИБКА: Файл {dataset_yaml} не найден!")
         print("Сначала запустите auto_labeling.py, чтобы создать датасет.")
         return
 
-    # Проверим, что в yaml есть нужные ключи
     try:
         with open(dataset_yaml, "r", encoding="utf-8") as f:
             cfg = yaml.safe_load(f)
@@ -30,15 +27,12 @@ def train_model():
         print(f"ОШИБКА чтения {dataset_yaml}: {e}")
         return
 
-    # 2. Устройство
     device = "cuda" if torch.cuda.is_available() else "cpu"
     print(f"Обучение будет проходить на: {device.upper()}")
 
-    # 3. Базовая модель
     print("Загрузка базовой модели yolov8n.pt...")
     model = YOLO("yolov8n.pt")
 
-    # 4. Обучение
     print("Начинаем обучение (это может занять время)...")
     try:
         model.train(
@@ -56,7 +50,6 @@ def train_model():
         print(f"ОШИБКА ПРИ ОБУЧЕНИИ: {e}")
         return
 
-    # 5. Проверяем наличие лучшей модели
     best_model_path = Path("runs/detect/defect_model/weights/best.pt")
 
     if best_model_path.exists():
