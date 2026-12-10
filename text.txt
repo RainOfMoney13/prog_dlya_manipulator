@@ -8,4 +8,60 @@ sudo apt install -y libxcb-xinerama0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1
 
 
 
+1. ultralytics перезаписал пакет. Даже если вы ставили headless, при установке или обновлении ultralytics он мог «тихо» подтянуть полную версию opencv-python как свою зависимость. Проверьте это командой pip list | grep opencv. Если увидите оба пакета (opencv-python и opencv-python-headless) — это и есть причина конфликта.
+2. Проблема не в OpenCV, а в коде. Segmentation fault в PyQt6 часто возникает из-за неправильной работы с памятью при передаче кадров из потока в GUI. Например, если вы создаёте QImage из массива numpy, который сразу же уничтожается, или если пытаетесь обновлять QLabel из фонового потока.
 
+🛠 Что делать (пошагово для PyQt6)
+
+Шаг 1. Жёстко проверьте, что установлен только headless
+Выполните в терминале:
+
+```bash
+pip list | grep opencv
+```
+
+Если там есть opencv-python (без headless), удалите его:
+
+```bash
+pip uninstall opencv-python -y
+pip install --force-reinstall opencv-python-headless
+```
+
+(Предупреждение о конфликте зависимостей от ultralytics можно проигнорировать, это нормально для headless версии).
+
+Шаг 2. Исправьте передачу кадра в PyQt6 (самая частая причина Segfault)
+В вашем camera_thread.py при отправке сигнала обязательно используйте .copy():
+
+```python
+self.change_pixmap_signal.emit(frame.copy(), human_detected, detected_classes)
+```
+
+В main.py при конвертации в QImage тоже нужна копия, чтобы Qt не пытался читать память, которую Python уже освободил:
+
+```python
+# В методе update_image
+rgb_image = cv2.cvtColor(cv_img, cv2.COLOR_BGR2RGB)
+h, w, ch = rgb_image.shape
+bytes_per_line = ch * w
+# Важно: .copy() при создании QImage
+convert_to_Qt_format = QImage(rgb_image.data, w, h, bytes_per_line, QImage.Format_RGB888).copy()
+```
+
+Без этого .copy() Qt может получить доступ к «висячему» указателю, что и вызывает Segmentation fault.
+
+Шаг 3. Убедитесь, что в VideoThread нет GUI-вызовов
+В PyQt6, как и в PyQt5, нельзя вызывать cv2.imshow, cv2.waitKey или cv2.destroyAllWindows внутри QThread. Если они там есть — удалите.
+
+Шаг 4. Проверьте импорты
+Попробуйте в main.py импортировать PyQt6 до OpenCV. Это иногда помогает избежать конфликта инициализации:
+
+```python
+from PyQt6.QtWidgets import ...
+# ... другие импорты PyQt6
+import cv2
+from ultralytics import YOLO
+```
+
+💎 Итог
+
+Переход на PyQt6 сам по себе не решает проблему. Главное — убедиться, что нет двух версий OpenCV и добавить .copy() при передаче кадров. Если после этих шагов Segmentation fault останется, значит, проблема либо в битой модели best.pt, либо в том, что вы всё ещё используете старый код camera_thread.py с imshow.
