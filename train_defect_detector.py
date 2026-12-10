@@ -1,59 +1,77 @@
 import os
+import shutil
+from pathlib import Path
+
+import torch
 import yaml
 from ultralytics import YOLO
-import torch
-import shutil
+
 
 def train_model():
-    print("="*60)
+    print("=" * 60)
     print("ЗАПУСК ОБУЧЕНИЯ МОДЕЛИ YOLO")
-    print("="*60)
+    print("=" * 60)
 
-    # 1. Проверяем наличие конфигурационного файла датасета
-    dataset_yaml = "labeled_dataset/dataset.yaml"
-    if not os.path.exists(dataset_yaml):
+    # 1. Проверяем конфиг датасета
+    dataset_yaml = Path("labeled_dataset/dataset.yaml")
+    if not dataset_yaml.exists():
         print(f"ОШИБКА: Файл {dataset_yaml} не найден!")
         print("Сначала запустите auto_labeling.py, чтобы создать датасет.")
         return
 
-    # 2. Определяем устройство (Видеокарта или Процессор)
-    device = 'cuda' if torch.cuda.is_available() else 'cpu'
+    # Проверим, что в yaml есть нужные ключи
+    try:
+        with open(dataset_yaml, "r", encoding="utf-8") as f:
+            cfg = yaml.safe_load(f)
+        for key in ("path", "train", "val", "names"):
+            if key not in cfg:
+                print(f"ОШИБКА: в {dataset_yaml} отсутствует ключ '{key}'")
+                return
+    except Exception as e:
+        print(f"ОШИБКА чтения {dataset_yaml}: {e}")
+        return
+
+    # 2. Устройство
+    device = "cuda" if torch.cuda.is_available() else "cpu"
     print(f"Обучение будет проходить на: {device.upper()}")
 
-    # 3. Загружаем предобученную модель (yolov8n — самая быстрая, подойдет для старта)
+    # 3. Базовая модель
     print("Загрузка базовой модели yolov8n.pt...")
-    model = YOLO('yolov8n.pt')
+    model = YOLO("yolov8n.pt")
 
-    # 4. Запускаем обучение
+    # 4. Обучение
     print("Начинаем обучение (это может занять время)...")
     try:
         results = model.train(
-            data=dataset_yaml,  # Путь к нашему YAML
-            epochs=50,          # Количество эпох (на конкурсе можно поставить 100)
-            imgsz=640,          # Размер изображения
-            batch=8,            # Размер батча (уменьшите до 4, если не хватает памяти)
-            device=device,      # GPU или CPU
-            name="defect_model",  # Имя папки с результатами
-            exist_ok=True,      # Перезаписывать, если такая папка есть
-            patience=15,        # Остановиться, если 15 эпох нет улучшений
-            verbose=True
+            data=str(dataset_yaml),
+            epochs=50,
+            imgsz=640,
+            batch=8,
+            device=device,
+            name="defect_model",
+            exist_ok=True,
+            patience=15,
+            verbose=True,
         )
-        
-        # 5. Копируем лучшую модель в удобное место
-        best_model_path = "runs/train/defect_model/weights/best.pt"
-        if os.path.exists(best_model_path):
-            os.makedirs("trained_models", exist_ok=True)
-            final_path = "trained_models/best_defect_model.pt"
-            shutil.copy(best_model_path, final_path)
-            print("\n" + "="*60)
-            print(f"ОБУЧЕНИЕ ЗАВЕРШЕНО УСПЕШНО!")
-            print(f"Лучшая модель сохранена по пути: {final_path}")
-            print("="*60)
-        else:
-            print("Обучение завершилось, но файл весов best.pt не найден.")
-            
     except Exception as e:
         print(f"ОШИБКА ПРИ ОБУЧЕНИИ: {e}")
+        return
+
+    # 5. Копируем лучшую модель (путь берём из results.save_dir)
+    save_dir = Path(getattr(results, "save_dir", "runs/detect/defect_model"))
+    best_model_path = save_dir / "weights" / "best.pt"
+
+    if best_model_path.exists():
+        os.makedirs("trained_models", exist_ok=True)
+        final_path = Path("trained_models/best_defect_model.pt")
+        shutil.copy(best_model_path, final_path)
+        print("\n" + "=" * 60)
+        print("ОБУЧЕНИЕ ЗАВЕРШЕНО УСПЕШНО!")
+        print(f"Лучшая модель сохранена по пути: {final_path.resolve()}")
+        print("=" * 60)
+    else:
+        print(f"ВНИМАНИЕ: best.pt не найден по пути {best_model_path}")
+
 
 if __name__ == "__main__":
     train_model()
