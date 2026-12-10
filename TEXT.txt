@@ -11,6 +11,11 @@ pip install pyyaml -i https://pypi.tuna.tsinghua.edu.cn/simple
 2. В VideoThread (файл camera_thread.py) заменить msleep(30)
 self.msleep(30) — это безопасно, но лучше использовать QThread.msleep. Однако проблема не в нём. Убедитесь, что в run() нет никаких вызовов виджетов.
 
+
+----
+
+В main.py в toggle_detection добавь строку self.update_vision_settings() сразу после self.video_thread = VideoThread().
+
 ----
 
 
