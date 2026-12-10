@@ -7,15 +7,11 @@ from collections import defaultdict
 from sklearn.model_selection import train_test_split
 
 
-#pip install ultralytics opencv-python numpy pyyaml scikit-learn torch
-
-
 class AutoLabeler:
     def __init__(self, input_path="database", output_path="labeled_dataset"):
         self.input_path = input_path
         self.output_path = output_path
 
-        # Папка -> ID класса для YOLO
         self.classes_map = {
             "A": 0,
             "B": 1,
@@ -24,15 +20,10 @@ class AutoLabeler:
         }
         self.class_names = ["object_A", "object_B", "object_V", "defect"]
 
-        # Создаём структуру YOLO
         for folder in ["images/train", "images/val", "labels/train", "labels/val"]:
             os.makedirs(os.path.join(self.output_path, folder), exist_ok=True)
 
     def detect_objects(self, image):
-        """
-        Ищем ОДИН главный объект на изображении.
-        Возвращает список из одного bbox [x, y, w, h] или пустой список.
-        """
         gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
         blurred = cv2.GaussianBlur(gray, (5, 5), 0)
         edges = cv2.Canny(blurred, 50, 150)
@@ -50,20 +41,19 @@ class AutoLabeler:
         candidates = []
         for cnt in contours:
             area = cv2.contourArea(cnt)
-            # отсекаем совсем мелкий шум и контуры на весь кадр
-            if 0.005 * img_area < area < 0.9 * img_area:
+            # ИЗМЕНЕНО: верхняя граница 0.9 -> 0.98, чтобы не отсечь крупный объект
+            if 0.005 * img_area < area < 0.98 * img_area:
                 x, y, w, h = cv2.boundingRect(cnt)
                 candidates.append((area, [x, y, w, h]))
 
         if not candidates:
             return []
 
-        # Берём самый крупный контур как главный объект
         candidates.sort(key=lambda t: t[0], reverse=True)
         return [candidates[0][1]]
 
     def _collect_images(self):
-        all_images = []  # (путь, class_id, имя_папки)
+        all_images = []
         for folder_name, class_id in self.classes_map.items():
             folder_path = os.path.join(self.input_path, folder_name)
             if not os.path.exists(folder_path):
@@ -91,11 +81,9 @@ class AutoLabeler:
             print("ОШИБКА: Не найдено ни одного фото в папках A, B, V, reject!")
             return
 
-        # Стратифицированный split по class_id
         labels = [cid for _, cid, _ in all_images]
         indices = list(range(len(all_images)))
 
-        # если какого-то класса всего 1 объект — train_test_split со stratify упадёт
         label_counts = defaultdict(int)
         for cid in labels:
             label_counts[cid] += 1
@@ -117,8 +105,10 @@ class AutoLabeler:
         split_map = {i: "train" for i in train_idx}
         split_map.update({i: "val" for i in val_idx})
 
-        # Перемешаем порядок обработки для равномерного лога
         random.shuffle(indices)
+
+        # ИЗМЕНЕНО: счётчик пустых разметок
+        empty_labels = 0
 
         for n, idx in enumerate(indices, start=1):
             img_path, class_id, folder_name = all_images[idx]
@@ -130,22 +120,24 @@ class AutoLabeler:
             h_img, w_img = image.shape[:2]
             split = split_map[idx]
 
-            # Префикс папки, чтобы файлы из A/ и B/ не перезаписывали друг друга
             base = os.path.basename(img_path)
             filename = f"{folder_name}_{base}"
 
-            # 1. Сохраняем картинку
             out_img_path = os.path.join(
                 self.output_path, "images", split, filename
             )
             cv2.imwrite(out_img_path, image)
 
-            # 2. Ищем объекты и пишем txt
             bboxes = self.detect_objects(image)
             label_name = os.path.splitext(filename)[0] + ".txt"
             label_path = os.path.join(
                 self.output_path, "labels", split, label_name
             )
+
+            # ИЗМЕНЕНО: предупреждение о пустых разметках
+            if not bboxes:
+                empty_labels += 1
+                print(f"  ⚠️  {filename}: объект не найден, пустой label")
 
             with open(label_path, "w") as f:
                 for bbox in bboxes:
@@ -162,7 +154,15 @@ class AutoLabeler:
             if n % 10 == 0 or n == len(indices):
                 print(f"Обработано {n}/{len(indices)}")
 
-        # 3. dataset.yaml
+        # ИЗМЕНЕНО: итоговая статистика по пустым разметкам
+        print(f"\nПустых разметок: {empty_labels}/{len(indices)}")
+        if empty_labels > 0.3 * len(indices):
+            print(
+                "⚠️  Больше 30% пустых меток — модель будет плохо учиться!\n"
+                "    Проверьте фильтр площади в detect_objects() "
+                "(сейчас 0.005 * img_area)."
+            )
+
         config = {
             "path": os.path.abspath(self.output_path),
             "train": "images/train",
@@ -171,9 +171,7 @@ class AutoLabeler:
         }
         yaml_path = os.path.join(self.output_path, "dataset.yaml")
         with open(yaml_path, "w", encoding="utf-8") as f:
-            yaml.dump(
-                config, f, sort_keys=False, allow_unicode=True
-            )
+            yaml.dump(config, f, sort_keys=False, allow_unicode=True)
 
         print(f"\nГОТОВО! Датасет сохранён в {self.output_path}")
         print(f"Конфиг: {yaml_path}")
