@@ -3,7 +3,7 @@ import os
 
 video_path = 'video.webm'
 output_folder = 'dataset_images'
-frame_interval = 10  # сохранять каждый 10-й кадр (можно менять)
+frame_interval = 10 
 
 os.makedirs(output_folder, exist_ok=True)
 cap = cv2.VideoCapture(video_path)
