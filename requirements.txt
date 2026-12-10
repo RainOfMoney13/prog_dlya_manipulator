@@ -1,8 +1,0 @@
-PyQt5
-opencv-python
-numpy
-openpyxl
-motorcotex-python
-motorcortex-robot-control-python
-setuptools
-protobuf
