@@ -1,5 +1,4 @@
 import os
-import shutil
 from pathlib import Path
 
 import torch
@@ -42,7 +41,7 @@ def train_model():
     # 4. Обучение
     print("Начинаем обучение (это может занять время)...")
     try:
-        results = model.train(
+        model.train(
             data=str(dataset_yaml),
             epochs=50,
             imgsz=640,
@@ -57,17 +56,13 @@ def train_model():
         print(f"ОШИБКА ПРИ ОБУЧЕНИИ: {e}")
         return
 
-    # 5. Копируем лучшую модель (путь берём из results.save_dir)
-    save_dir = Path(getattr(results, "save_dir", "runs/detect/defect_model"))
-    best_model_path = save_dir / "weights" / "best.pt"
+    # 5. Проверяем наличие лучшей модели
+    best_model_path = Path("runs/detect/defect_model/weights/best.pt")
 
     if best_model_path.exists():
-        os.makedirs("trained_models", exist_ok=True)
-        final_path = Path("trained_models/best_defect_model.pt")
-        shutil.copy(best_model_path, final_path)
         print("\n" + "=" * 60)
         print("ОБУЧЕНИЕ ЗАВЕРШЕНО УСПЕШНО!")
-        print(f"Лучшая модель сохранена по пути: {final_path.resolve()}")
+        print(f"Лучшая модель сохранена по пути: {best_model_path.resolve()}")
         print("=" * 60)
     else:
         print(f"ВНИМАНИЕ: best.pt не найден по пути {best_model_path}")
