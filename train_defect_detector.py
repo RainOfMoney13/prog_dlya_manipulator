@@ -63,3 +63,15 @@ def train_model():
 
 if __name__ == "__main__":
     train_model()
+
+
+
+
+
+
+
+# В GUI должно быть ТАК (кириллица):
+self.video_thread.classes_to_detect["А"] = checkbox_A.isChecked()
+self.video_thread.classes_to_detect["Б"] = checkbox_B.isChecked()
+self.video_thread.classes_to_detect["В"] = checkbox_V.isChecked()
+self.video_thread.detect_defect = checkbox_defect.isChecked()
