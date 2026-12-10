@@ -1,1 +1,11 @@
 pip uninstall opencv-python opencv-python-headless opencv-contrib-python opencv-contrib-python-headless -y
+
+
+
+
+sudo apt update
+sudo apt install -y libxcb-xinerama0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-cursor0
+
+
+
+
