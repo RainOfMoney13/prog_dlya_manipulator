@@ -7,6 +7,9 @@ from collections import defaultdict
 from sklearn.model_selection import train_test_split
 
 
+#pip install ultralytics opencv-python numpy pyyaml scikit-learn torch
+
+
 class AutoLabeler:
     def __init__(self, input_path="database", output_path="labeled_dataset"):
         self.input_path = input_path
